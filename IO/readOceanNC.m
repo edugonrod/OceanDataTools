@@ -1,7 +1,7 @@
-function datanc = readOceanNC(ncfiles,cfg,lonlims,latlims)
+function datanc = readOceanNC(cfg, lonlims, latlims)
 %readOceanNC Read and subset oceanographic NetCDF datasets
 %
-%   out = readOceanNC(ncfiles,cfg,lonlims,latlims)
+%   out = readOceanNC(cfg,lonlims,latlims)
 %
 %   Reads gridded variables from one or more NetCDF files and extracts a
 %   geographic subset defined by longitude and latitude limits.
@@ -13,13 +13,10 @@ function datanc = readOceanNC(ncfiles,cfg,lonlims,latlims)
 %
 %   INPUTS
 %
-%   ncfiles   String, character array or cell array containing the names
-%             of the NetCDF files to read. If multiple files are provided,
-%             they are appended along the last dimension.
-%
 %   cfg       Configuration structure returned by NCOCEANINFO. This
-%             structure contains the variable names and coordinate names
-%             detected in the dataset.
+%             structure contains the file name, variable names and 
+%             coordinate names detected in the dataset. If multiple files 
+%             are provided, they are appended along the last dimension.
 %
 %   lonlims   Two-element vector specifying longitude limits:
 %                 [lonmin lonmax]
@@ -124,7 +121,7 @@ function datanc = readOceanNC(ncfiles,cfg,lonlims,latlims)
 %       [cfg,info] = ncoceaninfo('adt.nc');
 %       lonlims = [-130 -110];
 %       latlims = [20 35];
-%       out = readncocean('adt.nc',cfg,lonlims,latlims);
+%       out = readncocean(cfg,lonlims,latlims);
 %       imagesc(out.lonvec,out.latvec,out.adt)
 %       axis xy
 %
@@ -133,14 +130,14 @@ function datanc = readOceanNC(ncfiles,cfg,lonlims,latlims)
 %           'adt_20200102.nc'
 %           'adt_20200103.nc'};
 %       [cfg,info] = ncoceaninfo(files{1});
-%       out = readncocean(files,cfg,[-130 -110],[20 35]);
+%       out = readncocean(cfg,[-130 -110],[20 35]);
 %       size(out.adt)
 %
 %   EXAMPLE 3: Satellite SST
 %       files = dir('*.L3m*.nc');
 %       files = {files.name};
 %       [cfg,info] = ncoceaninfo(files{1});
-%       out = readncocean(files,cfg,[-120 -100],[15 30]);
+%       out = readncocean(cfg,[-120 -100],[15 30]);
 %       imagesc(out.lonvec,out.latvec,out.sst(:,:,1))
 %       axis xy
 %
@@ -150,6 +147,8 @@ function datanc = readOceanNC(ncfiles,cfg,lonlims,latlims)
 %       NCINFO
 %
 %   Author: EGR + IA help
+
+ncfiles = cfg.filename;
 
 if ischar(ncfiles) || isstring(ncfiles)
     ncfiles = cellstr(ncfiles);
@@ -161,11 +160,11 @@ allvars = {info0.Variables.Name};
 
 Lat = ncread(file0,cfg.latname);
 Lon = ncread(file0,cfg.lonname);
-if nargin < 3 || isempty(lonlims)
+if nargin < 2 || isempty(lonlims)
     lonlims = [min(Lon(:)) max(Lon(:))];
 end
 
-if nargin < 4 || isempty(latlims)
+if nargin < 3 || isempty(latlims)
     latlims = [min(Lat(:)) max(Lat(:))];
 end
 
@@ -242,6 +241,7 @@ if isfield(cfg,'timename')
 else
     nt = 1;
     Nt = nfiles;
+    datanc.timevec = NaT(Nt,1);
 end
 
 datanc.nt_per_file = nt;
@@ -252,7 +252,11 @@ for v = 1:nvars
     iv = find(strcmp(allvars,varname));
     vinfo = info0.Variables(iv);
     dims = arrayfun(@(x) x.Name, vinfo.Dimensions, 'UniformOutput', false);
-    itim = find(strcmp(dims,cfg.timename));
+    if isfield(cfg,'timename')
+        itim = find(strcmp(dims,cfg.timename));
+    else
+        itim = [];
+    end
     nd = numel(dims);
     start = ones(1,nd);
     count = vinfo.Size;

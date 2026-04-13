@@ -14,8 +14,8 @@ function [cfg, info] = ncOceanInfo(file)
 %
 %   FILE      Name of the NetCDF file to inspect. It can be provided as a
 %             character array, string or cell array. If a cell array is
-%             provided, only the first file is inspected.
-%
+%             provided, only the first file is inspected, , but all files are
+%             stored in cfg.filename for subsequent reading with READNCOCEAN.
 %
 %   OUTPUTS
 %
@@ -27,6 +27,7 @@ function [cfg, info] = ncOceanInfo(file)
 %               cfg.latname
 %               cfg.zname
 %               cfg.timename
+%               cfg.filename
 %               cfg.lonref
 %                   Longitude reference convention used when subsetting data.
 %                   Possible values:
@@ -95,7 +96,7 @@ function [cfg, info] = ncOceanInfo(file)
 %       [cfg,info] = ncoceaninfo('adt.nc');
 %       lonlims = [-130 -110];
 %       latlims = [20 35];
-%       out = readncocean('adt.nc',cfg,lonlims,latlims);
+%       out = readncocean(cfg,lonlims,latlims);
 %
 %   SEE ALSO
 %       READNCOCEAN
@@ -108,6 +109,7 @@ if isstring(file) || ischar(file)
     file = cellstr(file);
 end
 
+file0 = file;
 if iscell(file)
     file = file{1};
 end
@@ -216,6 +218,7 @@ cfg.varnames = datavars;
 cfg.lonname = lon;
 cfg.latname = lat;
 cfg.lonref = info.lonref;
+cfg.filename = file0;
 
 if ~isempty(zname)
     cfg.zname = zname;

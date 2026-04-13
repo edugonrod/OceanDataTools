@@ -122,7 +122,7 @@ if domask
         res = 'l';
     end
     land = gshhgland(lonlims, latlims, res);
-    mask = polygons2mask([land.X]', [land.Y]', lonvec, latvec, tol);
+    mask = polygonsToMask([land.X]', [land.Y]', lonvec, latvec, tol);
     ocean = isnan(mask);
     ima = im2double(ima) + ocean;
 end

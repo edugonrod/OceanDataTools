@@ -1,105 +1,98 @@
-function qh = quivercol(x, y, u, v, varargin)
-%QUIVERCOL Colored quiver plot with discrete magnitudes
+function qh = quivercol(x, y, u, v, scale, mags, cmapName)
+%QUIVERCOL Colored quiver plot with discrete magnitudes and matching colorbar
 %
-% qh = quivercol(x, y, u, v, Name,Value,...)
+% Inputs:
+%   x, y      - coordinate vectors or matrices
+%   u, v      - vector components (matrices)
+%   scale     - quiver scale factor (0 for auto)
+%   mags      - vector with bin edges for magnitudes (e.g., 0:2:12)
+%   cmapName  - colormap name (default 'jet')
 %
-% Name–Value options:
-%   'Scale'       : [] (auto, default) | 0 | scalar
-%   'Magnitudes'  : bin edges for magnitude coloring (e.g. 0:0.2:1)
-%   'Colormap'    : colormap name or Nx3 array (default 'turbo')
-%   'LineWidth'   : default 1.2
-%   'MaxHeadSize' : default 0.5
+% Output:
+%   qh        - vector of quiver handles (one per color bin)
 %
-% Notes:
-% - Magnitude is represented ONLY by color
-% - Arrow geometry and scale are preserved using full matrices + NaNs
-% - Respects hold on/off exactly like quiver
-%   EGR egonzale@cicese.edu.mx
-%   20230603, updated 20260306 with IA
+% Example:
+%   quivercol(lon, lat, u, v, 0, 0:2:12, 'turbo')
 
-% Input parser (ONLY Name–Value)
-p = inputParser;
-p.addParameter('Scale', []);
-p.addParameter('Magnitudes', []);
-p.addParameter('Colormap', 'turbo');
-p.addParameter('LineWidth', 1.2);
-p.addParameter('MaxHeadSize', 0.5);
-p.parse(varargin{:});
-opt = p.Results;
+narginchk(4, 7)
+if nargin < 5 || isempty(scale)
+    scale = 0;
+end
+if nargin < 6 || isempty(mags)
+    mags = 0:10;
+end
+if nargin < 7 || isempty(cmapName)
+    cmapName = 'jet';
+end
 
-ax = gca;
-
-% Grid handling
-if isvector(x) && isvector(y)
+% Asegurar malla si x,y son vectores
+if isvector(x) && isvector(y) && ...
+        ~isequal(size(x),size(u)) || ...
+        ~isequal(size(y),size(v))
     [x, y] = meshgrid(x, y);
 end
 
-% Hold logic (MATLAB-consistent)
+% Calcular magnitudes y número de colores
+mag = hypot(u, v);
+mag(mag < mags(1)) = mags(1);
+mag(mag > mags(end)) = mags(end);
+nc = numel(mags) - 1;
+
+% Colormap discreto con nc colores
+fullCmap = feval(cmapName, 256);
+cmapIdx = round(linspace(1, 256, nc));
+cmap = fullCmap(cmapIdx, :);
+
+% Discretizar las magnitudes
+binIdx = discretize(mag, mags);
+
+% Asignar fuera de rango a los extremos
+binIdx(mag < mags(1))  = 1;
+binIdx(mag >= mags(end)) = nc;
+binIdx(isnan(binIdx)) = 1;
+
+% Limpiar eje y graficar
+ax = gca;
 wasHold = ishold(ax);
 if ~wasHold
-    cla(ax);        % borrar eje SOLO si no había hold
+    cla(ax)
 end
-hold(ax, 'on');
+hold(ax,'on')
 
-% Magnitude and bins
-mag = hypot(u, v);
-if isempty(opt.Magnitudes)
-    mmax = nanmax(mag(:));
-    opt.Magnitudes = linspace(0, mmax, 8);
-end
-
-mags = opt.Magnitudes(:)';
-nc   = numel(mags) - 1;
-bin = discretize(mag, mags);
-bin(mag < mags(1))    = 1;
-bin(mag >= mags(end)) = nc;
-
-% Colormap
-if ischar(opt.Colormap) || isstring(opt.Colormap)
-    basecmap = feval(opt.Colormap, 256);
-else
-    basecmap = opt.Colormap;
-end
-
-idx  = round(linspace(1, size(basecmap,1), nc));
-cmap = basecmap(idx, :);
-
-% Plot (FULL matrices + NaNs → escala consistente)
-qh = gobjects(nc,1);
+qh = gobjects(nc, 1);
 
 for i = 1:nc
-    mask = (bin == i);
-    if ~any(mask(:))
-        continue
-    end
-
-    Uplot = nan(size(u));
-    Vplot = nan(size(v));
-    Uplot(mask) = u(mask);
-    Vplot(mask) = v(mask);
-
-    if isempty(opt.Scale)
-        qh(i) = quiver(ax, x, y, Uplot, Vplot, ...
-            'Color', cmap(i,:), ...
-            'LineWidth', opt.LineWidth);
-    else
-        qh(i) = quiver(ax, x, y, Uplot, Vplot, opt.Scale, ...
-            'Color', cmap(i,:), ...
-            'LineWidth', opt.LineWidth, ...
-            'MaxHeadSize', opt.MaxHeadSize);
+    ix = binIdx == i;
+    if any(ix(:))
+        if scale == 0
+            qh(i) = quiver(x(ix), y(ix), u(ix), v(ix), ...
+                'AutoScale','on', ...
+                'Color', cmap(i,:), ...
+                'LineWidth', 1.5, ...
+                'MaxHeadSize', 0.5);
+        else
+            qh(i) = quiver(x(ix), y(ix), u(ix), v(ix), ...
+                'AutoScale','on', ...
+                'AutoScaleFactor', scale, ...
+                'Color', cmap(i,:), ...
+                'LineWidth', 1.5, ...
+                'MaxHeadSize', 0.5);
+        end
     end
 end
 
-% Colorbar
-colormap(ax, cmap);
-clim(ax, [mags(1) mags(end)]);
-cb = colorbar(ax);
+% Establecer colormap y límites de color
+colormap(gca, cmap);
+clim(gca,[mags(1), mags(end)]);  % ← uso correcto de clim
+
+% Configurar colorbar con ticks en los bordes
+cb = colorbar;
 cb.Ticks = mags;
 cb.TickLabels = string(mags);
+cb.TickLabelInterpreter = 'none';
 
-% Restore hold state
 if ~wasHold
-    hold(ax, 'off');
+    hold(ax,'off')
 end
 
 if nargout == 0

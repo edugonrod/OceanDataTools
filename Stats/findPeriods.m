@@ -1,4 +1,4 @@
-function [p,model,stats] = findPeriods(x,varargin)
+function [p, model,stats] = findPeriods(x,varargin)
 % FINDPERIODS  Detect periodicities in a time series using cyclic descent.
 %
 %   p = FINDPERIODS(x)
@@ -24,8 +24,8 @@ function [p,model,stats] = findPeriods(x,varargin)
 %                   Time vector. If not provided, indices (1:N) are used.
 %                   Supported types:
 %                       - numeric: interpreted as time values
-%                       - datetime: automatically converted to days since first
-%                       - duration: automatically converted to days
+%                       - datetime or duration: internally treated as uniformly sampled indices;
+%                       - detected periods are returned in sampling units of the provided time vector
 %                   Default: 1:length(x)
 %
 %   PERIOD SEARCH RANGE
@@ -111,7 +111,7 @@ function [p,model,stats] = findPeriods(x,varargin)
 %
 % OUTPUT
 %   p           Structure with harmonic parameters:
-%                   p.period       Dominant periods detected
+%                   p.period       Dominant periods detected expressed in sampling units of the input time vector
 %                   p.amplitude    Amplitude of each harmonic
 %                   p.phase        Phase (radians) of each harmonic
 %                   p.lag          Lag (time units) of each harmonic
@@ -290,27 +290,30 @@ dict.amo  = 21915;
 include = expandPeriods(include, dict);
 exclude = expandPeriods(exclude, dict);
 
-% Preparación del vector de tiempo
+% Preparación del vector de tiempo (usar índices uniformes internamente)
 if isempty(t)
-    t = (1:n)';
-elseif isa(t, 'datetime') || isa(t, 'duration')
-    t = days(t - t(1));
+    t_internal = (1:n)';
 else
-    t = t(:);
+    t_internal = (1:n)';
+    t_original = t(:);
 end
+
 if numel(t) ~= n
     error('t length mismatch')
 end
 
-[t, ix] = sort(t);
-x = x(ix);
-tunit = mean(diff(t));
+if exist('t_original','var')
+    [~, ix] = sort(t_original);
+    x = x(ix);
+end
+t = t_internal;
+tunit = 1;
 
 if isempty(lp)
     lp = ceil(n/2);
 end
-if step > tunit
-    step = tunit;
+if step > 1
+    step = 1;
 end
 
 % Eliminación de tendencia lineal
@@ -388,7 +391,7 @@ while nH < hn
     % Eliminación de períodos vecinos
     if neig ~= 0 && isempty(known)
         if neig == -1
-            perds = setdiff(perds, OP);
+            perds = ip:step:lp;
         else
             permin = OP - neig * tunit;
             permax = OP + neig * tunit;
@@ -414,7 +417,7 @@ while nH < hn
             break
         end
     end
-    
+
     % Visualización paso a paso
     if strcmpi(plots, 'all')
         figure
@@ -422,16 +425,21 @@ while nH < hn
         if isempty(known)
             subplot(2, 1, 1)
             plot(perds, RRSS, 'k')
-            title(['OP = ' num2str(OP / tunit)], 'fontsize', 12)
+            title(['OP = ' string(OP)], 'fontsize', 12)
         end
         subplot(2, 1, 2)
         hold on
-        plot(t, x, 'o-', 'color', [.5 .5 .5], 'markersize', 2)
-        plot(t, hcum + mean(x), 'b', 'linewidth', 2)
+        if exist('t_original','var') && ~isempty(t_original)
+            tx = t_original;
+        else
+            tx = t;
+        end
+        plot(tx, x, 'o-', 'color', [.5 .5 .5], 'markersize', 2)
+        plot(tx, hcum + mean(x), 'b', 'linewidth', 2)
         hold off
         title(['R^2 = ' num2str(R2(end), '%.3f')])
     end
-    
+
     if auto
         hn = hn + 1;
     end
@@ -540,10 +548,20 @@ AIC = n * log(SSE / n) + 2 * size(X, 2);
 BIC = n * log(SSE / n) + log(n) * size(X, 2);
 
 % Estructuras de salida
-p.period = Params(:, 1) / tunit;
+period_samples = Params(:,1);
+p.period = period_samples;
 p.amplitude = Params(:, 2);
 p.phase = Params(:, 3);
 p.lag = Params(:, 4);
+if exist('t_original','var') && ~isempty(t_original)
+    p.time = t_original;
+else
+    p.time = t_internal;
+end
+p.mean = mean(x);
+p.trend_intercept = alpha0;
+p.trend_slope = beta;
+p.hasTrend = trend;
 
 model.xfit = xe;
 model.xpred = xef;
@@ -560,27 +578,37 @@ stats.AIC = AIC;
 stats.BIC = BIC;
 
 % Visualización final
-perstr = 'Periods = ';
-for k = 1:numel(p.period)
-    perstr = [perstr num2str(p.period(k), '%.2f') ', '];
+percell = string(p.period);
+nperline = 25;   % número de periodos por renglón (ajústalo si quieres)
+lines = {};
+for i = 1:nperline:numel(percell)
+    ix = i:min(i+nperline-1,numel(percell));
+    lines{end+1} = char(strjoin(percell(ix),', '));
 end
-perstr(end-1:end) = [];
+perstr = ["Periods = " + lines{1}, lines(2:end)];
 
 if strcmpi(plots, 'final') || strcmpi(plots, 'all')
-    figure
+    % figure
     hold on
+    if exist('t_original','var') && ~isempty(t_original)
+        tx = t_original;
+    else
+        tx = t;
+    end
+
     if ~isempty(xef)
         plot(pt, xef, 'g', 'LineWidth', 1.5)
     end
-    plot(t, xe, 'k', 'LineWidth', 1.2)
-    plot(t, x, 'o-', 'Color', [0.1 0.2 0.6], 'MarkerFaceColor', 'k', 'MarkerSize', 2)
+    plot(tx, xe, 'k', 'LineWidth', 1.2)
+    plot(tx, x, 'o-', 'Color', [0.1 0.2 0.6], ...
+        'MarkerFaceColor', 'k', 'MarkerSize', 2)    
     grid on
     xlabel('Time')
     ylabel('Signal')
-    title({perstr; ...
-        ['R^2 = ' num2str(stats.R2, '%.3f') ...
-        ', AdjR^2 = ' num2str(stats.AdjR2, '%.3f') ...
-        ', Harmonics = ' num2str(numel(stats.R2step))]})
+    title([perstr(:); ...
+    {['R^2 = ' num2str(stats.R2,'%.3f') ...
+    ', AdjR^2 = ' num2str(stats.AdjR2,'%.3f') ...
+    ', Harmonics = ' num2str(numel(stats.R2step))]}])
     hold off
 end
 

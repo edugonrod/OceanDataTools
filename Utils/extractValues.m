@@ -164,3 +164,4 @@ case 'median'
 case 'sum'
     vals = squeeze(sum(V,1,'omitnan'));
 end
+ixlin = ixlin(:);
