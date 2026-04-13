@@ -1,6 +1,6 @@
 # OceanDataTools (ODT)
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.xxxxxxx.svg)](https://doi.org/10.5281/zenodo.xxxxxxx)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19547383.svg)](https://doi.org/10.5281/zenodo.19547383)
 
 **OceanDataTools (ODT)** is a MATLAB toolbox for processing, analyzing, and visualizing oceanographic datasets.
 
