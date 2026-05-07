@@ -2,35 +2,42 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19547383.svg)](https://doi.org/10.5281/zenodo.19547383)
 
-**OceanDataTools (ODT)** is a MATLAB toolbox for processing, analyzing, and visualizing oceanographic datasets.
+**OceanDataTools (ODT)** is a MATLAB toolbox for processing, analyzing, and visualizing oceanographic and geophysical datasets.
 
-The toolbox provides tools commonly required in physical and biogeochemical oceanography, including:
+![ODT example](Images/seaLevel_example.png)
+
+The toolbox provides lightweight and modular utilities commonly required in physical and biogeochemical oceanography, including:
 
 - geographic computations
 - eddy detection and tracking
 - ocean front detection
-- stratification diagnostics
-- mixed layer and pycnocline depth estimation
-- vertical structure classification of water-column profiles
+- mixed-layer and pycnocline diagnostics
 - climatology generation
 - time-series analysis
-- geographic masking
+- polygon masking and spatial selection
 - scientific visualization tools
-- NetCDF ocean-data reading and subsetting utilities with configurable longitude conventions
+- NetCDF ocean-data reading and inspection utilities
 
-The toolbox is designed to be lightweight, modular, and compatible with standard MATLAB installations.
+ODT is designed to provide reusable scientific utilities with minimal dependencies while remaining compatible with standard MATLAB workflows.
 
+---
 
 # Installation
 
 Clone the repository and add it to your MATLAB path:
 
+```matlab
 git clone https://github.com/edugonrod/OceanDataTools.git
-addpath(genpath('OceanDataTools'))
 
+addpath(genpath('OceanDataTools'))
+savepath
+```
+
+---
 
 # Toolbox Structure
 
+```text
 OceanDataTools/
 ├── Geo/
 ├── Graphics/
@@ -39,13 +46,14 @@ OceanDataTools/
 ├── IO/
 ├── Stats/
 ├── Utils/
-└── colormaps/
+└── Colormaps/
+```
 
 Each directory groups functions by purpose.
 
+---
 
 # Main Capabilities
-
 
 ## Geographic Utilities
 
@@ -56,23 +64,26 @@ Functions for geographic calculations and spatial grid manipulation:
 - shapefile and grid cropping
 - geographic kriging interpolation
 - coordinate indexing utilities
-- astronomical season date estimation
+- astronomical season-date estimation
 - coastline extraction from GSHHG database
 - kilometer-to-degree conversions
 
-Main functions:
+### Main functions
 
-geodistance  
-geogradient  
-cropGrid  
-cropShapefile  
-krigingGeo  
-llToIndex  
-geocircle  
-gshhgland  
-kmToDeg  
-seasonDates  
+```text
+geoDistance
+geoGradient
+cropGrid
+cropShapefile
+krigingGeo
+llToIndex
+geoCircle
+gshhgLand
+kmToDeg
+seasonDates
+```
 
+---
 
 ## Oceanographic Analysis
 
@@ -82,44 +93,47 @@ Diagnostics commonly used in physical and biogeochemical oceanography:
 - relative vorticity
 - Okubo–Weiss parameter
 - Rossby deformation radius
-- Brunt–Väisälä frequency
+- Brunt–Vaisälä frequency
 - water-column stratification diagnostics
-- mixed layer depth and pycnocline depth estimation
-- vertical structure classification relative to MLD and pycnocline
-- vertical productivity zone thickness estimation
+- mixed-layer and pycnocline depth estimation
+- vertical structure diagnostics
 - marine heatwave detection
 - ocean front detection
 - eddy detection, masking, tracking, and statistics
 - wind stress curl and Ekman pumping
-- velocity direction and magnitude diagnostics
+- vector-direction diagnostics
 - vertical profile fitting and integration
 
-Main functions:
+### Main functions
 
-geostrophicVelocity  
-relativevorticity  
-okuboweiss  
-rossbyradius  
-stratification  
-bruntVaisala  
-mldPyc  
-profileStructure  
-vpzThickness  
-fitProfileIntegral  
-detectEddies  
-maskEddies  
-trackEddies  
-eddyStats  
-detectFronts  
-windStressCurl  
-extractExtremeUV  
-uvToAngle  
-uvToDir  
-uvToWindDir  
-windDirToDeg  
-windrose  
-tsDiagram  
+```text
+geostrophicVelocity
+relativeVorticity
+okuboWeiss
+rossbyRadius
+stratification
+bruntVaisala
+mixedLayerDepth
+profileStructure
+fitProfileIntegral
+detectEddies
+maskEddies
+trackEddies
+eddyStats
+detectFronts
+windStressCurl
+uvExtreme
+uvToAngle
+uvToDir
+uvToWindDir
+dirToUV
+windDirToDeg
+waterMasses
+windrose
+tsDiagram
+```
 
+---
 
 ## Time Series and Statistics
 
@@ -127,161 +141,199 @@ Tools for statistical analysis and climatology generation:
 
 - incremental statistics
 - harmonic period detection
+- EOF analysis
 - climatology construction and updates
 - group-based statistical summaries
 - Jenks natural breaks classification
-- temporal downsampling of multidimensional arrays
+- temporal aggregation and resampling
 
-Main functions:
+### Main functions
 
-CumStats  
-findPeriods  
-initClimatology  
-updateclimatology  
-getClimatology  
-initStats  
-jenksbreaks  
-groupstats  
-timeDownsample  
+```text
+cumStats
+eofAnalysis
+findPeriods
+initClimatology
+updateClimatology
+getClimatology
+initStats
+jenksbreaks
+groupStats
+resampleTime
+reconstructPeriods
+```
 
+---
 
 ## Masking and Spatial Selection
 
-Polygon tools for efficient spatial masking and regional analysis:
+Polygon tools for efficient masking and regional analysis:
 
 - raster masks from polygons
 - polygon optimization for fast plotting
 - multi-polygon point inclusion tests
-- interactive polygon drawing tools
+- interactive polygon drawing
 
-Main functions:
+### Main functions
 
-polygonsToMask  
-optimizePolygons  
-inpolygons    
-drawgeopolygons  
+```text
+polygonsToMask
+optimizePolygons
+inpolygons
+drawGeoPolygons
+```
 
+---
 
 ## Visualization Tools
 
 Utilities for scientific visualization:
 
-- colored vector field plotting
+- colored vector-field plotting
 - shaded confidence bands
 - anomaly highlighting
-- wind rose diagrams
-- temperature–salinity diagrams
 - seasonal background shading
 - NaN-aware image visualization
 - animated GIF generation
 - logarithmic colorbars
+- colorbar labeling
 - axis styling utilities
 
-Main functions:
+### Main functions
 
-quivercol  
-plotband  
-shadeanomaly  
-windrose  
-tsDiagram  
-fancyframe  
-imagescNaN  
-gifWriter  
-logbar  
-minorticks  
-pltseasons  
-xticklabel2rows  
+```text
+quiverColor
+plotBand
+shadeAnomaly
+plotSeasons
+fancyFrame
+colorbarLabel
+imagescNaN
+gifWriter
+logbar
+minorticks
+splitXtickLabels
+drawPoints
+windrose
+tsDiagram
+```
 
+---
 
 ## Data Input/Output
 
-Basic tools for reading oceanographic datasets:
+Tools for reading and inspecting oceanographic datasets:
 
-- NetCDF ocean data readers with configurable longitude reference handling
+- NetCDF ocean-data readers
 - metadata inspection utilities
 - NASA Blue Marble imagery reader
-- recursive file search tools
+- recursive file-search utilities
 
-Main functions:
+### Main functions
 
-readOceanNC  
-ncOceanInfo  
-readbluemarble  
-findFiles  
+```text
+readOceanNC
+infoOceanNc
+readBluemarble
+findFiles
+```
 
+---
 
 ## Utility Functions
 
-General-purpose utilities supporting numerical workflows:
+General-purpose utilities supporting scientific workflows:
 
 - area-weighted statistics
-- grid-cell area calculations
 - date conversion utilities
 - indexing helpers
 - duplicate detection
-- integer and parity tests
-- struct unpacking tools
 - coordinate rotation
 - percentage normalization
+- struct unpacking tools
 
-Main functions:
+### Main functions
 
-areaIntegral  
-areaMean  
-areaWeights  
-consecutive  
-dateToYMD  
-duplicates  
-entire  
-extractValues  
-fraction  
-isentire  
-iseven  
-isodd  
-index2Dto3D  
-indexDates  
-indexGroups  
-minmax  
-toPercent  
-rotateCoords  
-sub2ind3d  
-unpackstruct  
-ymdToDatetime  
+```text
+areaIntegral
+areaMean
+areaWeights
+consecutive
+dateToYMD
+duplicates
+entire
+extractValues
+fraction
+index2Dto3D
+indexDates
+indexGroups
+isentire
+iseven
+isodd
+minmax
+rotateCoords
+sub2ind3d
+toPercent
+transectToIndex
+unpackstruct
+ymdToDatetime
+```
 
+---
 
 ## Colormaps
 
-Oceanographic colormaps for visualization:
+Oceanographic colormaps and color utilities:
 
-algae  
-parcmap  
-sstcmap  
-stdcmap  
-wyrcmap  
+```text
+algae
+distinctColors
+parcmap
+sstcmap
+stdcmap
+wyrcmap
+```
 
+---
 
 # Example
 
-[cfg,info] = ncOceanInfo('file.nc');
+```matlab
+out = readOceanNC('file.nc');
 
-out = readOceanNC('file.nc',cfg);
+[u,v] = geostrophicVelocity(out.adt,out.lonvec,out.latvec);
 
-eddies = detectEddies(out.data,out.lonvec,out.latvec);
-tracks = trackEddies(eddies);
+quiverColor(out.lonvec,out.latvec,u,v)
 
-stats = eddyStats(tracks);
+colorbarLabel('Velocity [m s^{-1}]')
 
+fancyFrame
+```
+
+---
+
+# Dependencies
+
+Some functions may require:
+
+- MATLAB Mapping Toolbox
+- GSHHG shoreline database
+- TEOS-10 toolbox (optional for selected oceanographic diagnostics)
+
+Most utilities work with standard MATLAB installations.
+
+---
 
 # Author
 
 Eduardo Gonzalez Rodriguez  
 CICESE – Centro de Investigación Científica y de Educación Superior de Ensenada  
-La Paz, B.C.S., Mexico  
-egonzale@cicese.mx
+La Paz, Baja California Sur, Mexico  
 
+---
 
 # Citation
 
-If you use this toolbox in scientific work, please cite it using the information provided in the CITATION.cff file or via the Zenodo DOI:
+If you use this toolbox in scientific work, please cite it using the information provided in the `CITATION.cff` file or through the Zenodo DOI:
 
 https://doi.org/10.5281/zenodo.19115529

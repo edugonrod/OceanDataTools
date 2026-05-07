@@ -1,7 +1,7 @@
-function W = okuboweiss(u, v, lonvec, latvec)
+function W = okuboWeiss(u, v, lonvec, latvec)
 % OKUBOWEISS Okubo–Weiss parameter on a latitude–longitude grid
 %
-%   W = okuboweiss(u, v, lonvec, latvec)
+%   W = okuboWeiss(u, v, lonvec, latvec)
 %
 % Computes the Okubo–Weiss parameter used to distinguish vorticity-
 % dominated regions (eddies) from strain-dominated regions.
@@ -46,7 +46,7 @@ function W = okuboweiss(u, v, lonvec, latvec)
 % EXAMPLE
 %
 %   [ug,vg] = geostrophicvelocity(ssh,lon,lat);
-%   W = okuboweiss(ug,vg,lon,lat);
+%   W = okuboWeiss(ug,vg,lon,lat);
 %
 % SEE ALSO
 %   relativevorticity, geogradient

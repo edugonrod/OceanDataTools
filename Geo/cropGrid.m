@@ -73,7 +73,7 @@ if nargin == 3 && nd == 2 && any(size(array) == 1)
         xpoints = minmax(xvector);
     end
 
-    ix = dsearchn(xvector(:), xpoints(:));
+    ix = sort(dsearchn(xvector(:), xpoints(:)));
     trlon = xvector(ix(1):ix(end));
     trmat = array(ix(1):ix(end));
     trmat = trmat(:);
@@ -100,8 +100,8 @@ if isempty(ypoints)
 end
 
 % --- INDEXING ----------------------------------------------------------
-ix = dsearchn(xvector(:), xpoints(:));
-iy = dsearchn(yvector(:), ypoints(:));
+ix = sort(dsearchn(xvector(:), xpoints(:)));
+iy = sort(dsearchn(yvector(:), ypoints(:)));
 
 trlon = xvector(ix(1):ix(end));
 trlat = yvector(iy(1):iy(end));

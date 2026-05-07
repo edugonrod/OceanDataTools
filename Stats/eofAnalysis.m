@@ -1,17 +1,17 @@
-function [eofMaps, pctimesers, expVar] = eof(data3D, nModes, lat)
-%EOF Empirical Orthogonal Functions for 3D spatiotemporal fields.
+function [eofMaps, pctimesers, expVar] = eofAnalysis(data3D, nModes, lat)
+%eofAnalysis Empirical Orthogonal Functions for 3D spatiotemporal fields.
 %
-%   eofMaps = EOF(data3D)
+%   eofMaps = eofAnalysis(data3D)
 %   computes EOF spatial modes from a 3-D dataset.
 %
-%   eofMaps = EOF(data3D, nModes)
+%   eofMaps = eofAnalysis(data3D, nModes)
 %   returns the first nModes of variability.
 %
-%   eofMaps = EOF(data3D, nModes, lat)
+%   eofMaps = eofAnalysis(data3D, nModes, lat)
 %   applies area weighting using cos(latitude). Recommended for
 %   latitude–longitude grids to avoid polar amplification.
 %
-%   [eofMaps, pctimesers, expVar] = EOF(...)
+%   [eofMaps, pctimesers, expVar] = eofAnalysis(...)
 %   also returns:
 %       pctimesers  → principal component time series (mode × time)
 %       expVar      → percent variance explained by each mode
@@ -37,7 +37,7 @@ function [eofMaps, pctimesers, expVar] = eof(data3D, nModes, lat)
 %   • If LAT is a 2-D grid, use lat = LAT(:,1).
 %
 % EXAMPLE
-%   [eofMaps, pctimesers, expVar] = eof(sla,3,lat);
+%   [eofMaps, pctimesers, expVar] = eofAnalysis(sla,3,lat);
 %
 %   plot(pctimesers(1,:))        % time evolution of dominant mode
 %   imagesc(eofMaps(:,:,1))      % dominant spatial pattern

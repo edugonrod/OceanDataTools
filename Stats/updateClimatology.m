@@ -1,8 +1,8 @@
-function updateclimatology(matfile, lista, reader, force)
+function updateClimatology(matfile, list, reader, force)
 % UPDATECLIMATOLOGY Update an incremental monthly climatology dataset.
 %
-%   updateclimatology(matfile, lista, reader)
-%   updateclimatology(matfile, lista, reader, force)
+%   updateclimatology(matfile, list, reader)
+%   updateclimatology(matfile, list, reader, force)
 %
 % Updates an existing climatology file created with INITCLIMATOLOGY by
 % incorporating new data files. The function processes only the months
@@ -12,7 +12,7 @@ function updateclimatology(matfile, lista, reader, force)
 %   matfile
 %       MAT file previously created by INITCLIMATOLOGY.
 %
-%   lista
+%   list
 %       List of data files to incorporate into the climatology.
 %
 %   reader
@@ -74,7 +74,7 @@ end
 
 load(matfile, 'stats', 'tablameses', 'lonvec', 'latvec')
 
-fechas = getDatesFromfiles(lista);
+fechas = getDatesFromfiles(list);
 yy = year(fechas);
 mm = month(fechas);
 pares = unique([yy mm], 'rows');
@@ -111,7 +111,7 @@ for k = 1:size(pares_a_procesar,1)
     m = pares_a_procesar(k,2);
 
     ixfiles = yy == y & mm == m;
-    lista_mes = lista(ixfiles);
+    list_mes = list(ixfiles);
     dias_mes = eomday(y,m);
 
     fila = tablameses.year == y & tablameses.month == m;
@@ -121,7 +121,7 @@ for k = 1:size(pares_a_procesar,1)
         nd_prev = tablameses.ndays(fila);
     end
 
-    [data, lon_new, lat_new, timevec] = reader(lista_mes);
+    [data, lon_new, lat_new, timevec] = reader(list_mes);
 
     if ~isequal(lon_new, lonvec) || ~isequal(lat_new, latvec)
         error('La grilla espacial no coincide con la climatología existente.')

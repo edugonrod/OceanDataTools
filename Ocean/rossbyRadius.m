@@ -1,7 +1,7 @@
-function Rd = rossbyradius(N, H, lat)
+function Rd = rossbyRadius(N, H, lat)
 % ROSSBYRADIUS First baroclinic Rossby deformation radius
 %
-%   Rd = rossbyradius(N, H, lat)
+%   Rd = rossbyRadius(N, H, lat)
 %
 % Computes the first baroclinic Rossby deformation radius using the
 % approximation:
@@ -39,11 +39,11 @@ function Rd = rossbyradius(N, H, lat)
 % EXAMPLES
 %
 %   % typical mid-latitude values
-%   Rd = rossbyradius(1e-3,1000,30)
+%   Rd = rossbyRadius(1e-3,1000,30)
 %
 %   % vector latitude
 %   lat = -60:60;
-%   Rd = rossbyradius(1e-3,1000,lat);
+%   Rd = rossbyRadius(1e-3,1000,lat);
 %
 % SEE ALSO
 %   bruntVaisala

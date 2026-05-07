@@ -1,4 +1,4 @@
-function c = distinctcolors(N,fmt)
+function c = distinctColors(N,fmt)
 %DISTINCTCOLORS Distinct categorical colors for plots.
 %
 %   C = DISTINCTCOLORS(N) returns N distinct RGB colors (Nx3).
@@ -9,7 +9,7 @@ function c = distinctcolors(N,fmt)
 %   requested they are interpolated smoothly.
 %
 % Example
-%   c = distinctcolors(6);
+%   c = distinctColors(6);
 %   axes('ColorOrder',c,'NextPlot','replacechildren')
 %   plot(rand(100,6),'LineWidth',2)
 

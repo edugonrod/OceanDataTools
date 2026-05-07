@@ -1,7 +1,7 @@
-function zeta = relativevorticity(u, v, lonvec, latvec)
+function zeta = relativeVorticity(u, v, lonvec, latvec)
 % RELATIVEVORTICITY Relative vorticity on a latitude–longitude grid
 %
-%   zeta = relativevorticity(u, v, lonvec, latvec)
+%   zeta = relativeVorticity(u, v, lonvec, latvec)
 %
 % Computes the vertical component of relative vorticity from horizontal
 % velocity components on a regular latitude–longitude grid.
@@ -38,7 +38,7 @@ function zeta = relativevorticity(u, v, lonvec, latvec)
 %
 % EXAMPLE
 %
-%   zeta = relativevorticity(u, v, lon, lat);
+%   zeta = relativeVorticity(u, v, lon, lat);
 %
 % SEE ALSO
 %   geogradient, geostrophicvelocity

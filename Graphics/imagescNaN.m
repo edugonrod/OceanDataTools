@@ -16,7 +16,7 @@ parse(p, varargin{:});
 global_alpha = p.Results.Alpha;
 
 % Determinar si tenemos x,y o solo data
-if nargin >= 3 && isnumeric(x) && isnumeric(y) && isnumeric(data)
+if nargin >= 3 && isvector(x) && isvector(y) && isnumeric(data)
     % Caso: imagescNaN(x, y, data, ...)
     if ~isvector(x)
         x = x(1,:);

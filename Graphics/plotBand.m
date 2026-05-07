@@ -1,4 +1,4 @@
-function [hp,hm,hp1,hm1] = plotband(x,meanserie,b1,b2,color,trans,linecolor,showbounds,softedge)
+function [hp,hm,hp1,hm1] = plotBand(x,meanserie,b1,b2,color,trans,linecolor,showbounds,softedge)
 % PLOTBAND  Plot a series with a shaded uncertainty band.
 %
 %   plotband(x,mean,std)

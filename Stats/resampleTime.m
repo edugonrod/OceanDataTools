@@ -1,8 +1,8 @@
-function [dataout,timevecnew] = timeDownsample(datain,timevec,tdwn,fun)
-%TIMEDOWNSAMPLE  Temporal reduction of vectors, matrices or tensors by time grouping.
+function [dataout,timevecnew] = resampleTime(datain,timevec,tdwn,fun)
+%resampleTime  Temporal reduction of vectors, matrices or tensors by time grouping.
 %
-%   [dataout,timevecnew] = timeDownsample(datain,timevec,tdwn)
-%   [dataout,timevecnew] = timeDownsample(datain,timevec,tdwn,fun)
+%   [dataout,timevecnew] = resampleTime(datain,timevec,tdwn)
+%   [dataout,timevecnew] = resampleTime(datain,timevec,tdwn,fun)
 %
 %   This function computes statistics of data grouped by time units such as
 %   day, month, quarter or year. It can handle one or more time series and
@@ -56,21 +56,48 @@ function [dataout,timevecnew] = timeDownsample(datain,timevec,tdwn,fun)
 %
 %   EXAMPLES:
 %     Annual mean from monthly series:
-%        [y,ty] = timeDownsample(x,t,'yy');
+%        [y,ty] = resampleTime(x,t,'yy');
 %
 %     Monthly median from daily 3D field:
-%        [xm,tm] = timeDownsample(X,t,'mm','median');
+%        [xm,tm] = resampleTime(X,t,'mm','median');
 %
 %     Custom statistic (90th percentile):
-%        xp = timeDownsample(x,t,'yy', p90);
+%        xp = resampleTime(x,t,'yy', p90);
 %
 %   EGR 20170601 egonzale@cicese.mx
 %   Unified version 20260325
 
-t = timevec(:);
+% Allow syntax:
+%   resampleTime(timevec,tdwn)
+if nargin < 3
+    %   resampleTime(timevec,tdwn)
+    tdwn    = timevec;
+    timevec = datain;
+    datain  = [];
+end
 
+t = timevec(:);
 if isnumeric(t)
     t = datetime(t,'ConvertFrom','datenum');
+end
+
+switch lower(tdwn)
+    case {'dd', 'day', 'daily'}
+        g = dateshift(t,'start','day');
+    case {'mm', 'month', 'monthly'}
+        g = dateshift(t,'start','month');
+    case {'qq', 'quarter', 'quarterly'}
+        g = dateshift(t,'start','quarter');
+    case {'yy', 'year', 'yearly'}
+        g = dateshift(t,'start','year');
+    otherwise
+        error('Unknown tdwn option: %s',tdwn)
+end
+
+[G, timevecnew] = findgroups(g);
+if isempty(datain)
+    dataout = timevecnew;
+    return
 end
 
 nt = numel(t);
@@ -85,20 +112,6 @@ if nargin<4 || isempty(fun)
     fun = @nanmean;
 end
 
-switch lower(tdwn)
-    case 'dd'
-        g = dateshift(t,'start','day');
-    case 'mm'
-        g = dateshift(t,'start','month');
-    case 'qq'
-        g = dateshift(t,'start','quarter');
-    case 'yy'
-        g = dateshift(t,'start','year');
-    otherwise
-        error('Unknown tdwn option: %s',tdwn)
-end
-
-[G, timevecnew] = findgroups(g);
 ntnew = numel(timevecnew);
 perm = 1:ndims(datain);
 perm([timedim end]) = perm([end timedim]);

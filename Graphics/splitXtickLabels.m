@@ -1,21 +1,21 @@
-function xtickLab = xticklabel2rows(varargin)
-% XTICKLABEL2ROWS  Create multi-line x-tick labels (optimized for numbers below)
+function xtickLab = splitXtickLabels(varargin)
+% splitXtickLabels  Create multi-line x-tick labels (optimized for numbers below)
 %
-%   xtickLab = XTICKLABEL2ROWS(row1, row2)
-%   xtickLab = XTICKLABEL2ROWS(row1, row2, row3)
+%   xtickLab = splitXtickLabels(row1, row2)
+%   xtickLab = splitXtickLabels(row1, row2, row3)
 %
 %   Perfect for putting numeric values (years, depths, etc.) below text labels.
 %   Scalars are automatically expanded to match vector lengths.
 %
 %   Examples:
 %       % Same year for all ticks
-%       xtickLab = xticklabel2rows({'Ene','Feb','Mar'}, 2020);
+%       xtickLab = splitXtickLabels({'Ene','Feb','Mar'}, 2020);
 %
 %       % Different years
-%       xtickLab = xticklabel2rows({'Ene','Feb','Mar'}, [2020, 2020, 2021]);
+%       xtickLab = splitXtickLabels({'Ene','Feb','Mar'}, [2020, 2020, 2021]);
 %
 %       % With three rows
-%       xtickLab = xticklabel2rows({'Ene','Feb'}, 2020, {'15°C','18°C'});
+%       xtickLab = splitXtickLabels({'Ene','Feb'}, 2020, {'15°C','18°C'});
 
 % Convert all inputs to cell arrays of strings
 nRows = nargin;

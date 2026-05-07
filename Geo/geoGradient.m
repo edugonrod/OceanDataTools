@@ -1,7 +1,7 @@
-function [dFdx, dFdy] = geogradient(F, lonvec, latvec)
+function [dFdx, dFdy] = geoGradient(F, lonvec, latvec)
 % GEOGRADIENT Spatial gradient on a latitude–longitude grid
 %
-%   [dFdx, dFdy] = geogradient(F, lonvec, latvec)
+%   [dFdx, dFdy] = geoGradient(F, lonvec, latvec)
 %
 % Computes horizontal gradients of a field defined on a regular
 % latitude–longitude grid, returning derivatives in physical units.
@@ -38,7 +38,7 @@ function [dFdx, dFdy] = geogradient(F, lonvec, latvec)
 %
 % EXAMPLE
 %
-%   [dTdx,dTdy] = geogradient(sst,lon,lat);
+%   [dTdx,dTdy] = geoGradient(sst,lon,lat);
 %
 % SEE ALSO
 %   gradient

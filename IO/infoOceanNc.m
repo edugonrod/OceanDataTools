@@ -1,5 +1,5 @@
-function [cfg, info] = ncOceanInfo(file)
-%ncOceanInfo Inspect oceanographic NetCDF file and propose read configuration
+function [cfg, info] = infoOceanNc(file)
+%infoOceanNc Inspect oceanographic NetCDF file and propose read configuration
 %
 %   [CFG,INFO] = ncOceanInfo(FILE) inspects an oceanographic NetCDF file
 %   and identifies coordinate variables, data variables and basic
@@ -87,16 +87,16 @@ function [cfg, info] = ncOceanInfo(file)
 %   longitude and latitude dimensions.
 %
 %   EXAMPLE
-%       [cfg,info] = ncoceaninfo('adt.nc');
+%       [cfg,info] = infoOceanNc('adt.nc');
 %       cfg.varnames
 %       info.lonrange
 %       info.latrange
 %
 %   WORKFLOW EXAMPLE
-%       [cfg,info] = ncoceaninfo('adt.nc');
+%       [cfg,info] = infoOceanNc('adt.nc');
 %       lonlims = [-130 -110];
 %       latlims = [20 35];
-%       out = readncocean(cfg,lonlims,latlims);
+%       out = infoOceanNc(cfg,lonlims,latlims);
 %
 %   SEE ALSO
 %       READNCOCEAN

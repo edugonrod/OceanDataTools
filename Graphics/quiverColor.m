@@ -1,34 +1,32 @@
-function qh = quivercol(x, y, u, v, scale, mags, cmapName)
-%QUIVERCOL Colored quiver plot with discrete magnitudes and matching colorbar
+function qh = quiverColor(x, y, u, v, scale, mags, cmapName)
+%quiverColor Colored quiver plot with discrete magnitudes and matching colorbar
 %
 % Inputs:
 %   x, y      - coordinate vectors or matrices
 %   u, v      - vector components (matrices)
 %   scale     - quiver scale factor (0 for auto)
 %   mags      - vector with bin edges for magnitudes (e.g., 0:2:12)
-%   cmapName  - colormap name (default 'jet')
+%   cmapName  - colormap name (default 'turbo')
 %
 % Output:
 %   qh        - vector of quiver handles (one per color bin)
 %
 % Example:
-%   quivercol(lon, lat, u, v, 0, 0:2:12, 'turbo')
+%   quiverColor(lon, lat, u, v, 0, 0:2:12, 'jet')
 
 narginchk(4, 7)
 if nargin < 5 || isempty(scale)
     scale = 0;
 end
 if nargin < 6 || isempty(mags)
-    mags = 0:10;
+    mags = linspace(0, max(hypot(u(:), v(:))), 11);
 end
 if nargin < 7 || isempty(cmapName)
-    cmapName = 'jet';
+    cmapName = 'turbo';
 end
 
 % Asegurar malla si x,y son vectores
-if isvector(x) && isvector(y) && ...
-        ~isequal(size(x),size(u)) || ...
-        ~isequal(size(y),size(v))
+if isvector(x) && isvector(y) && (~isequal(size(x),size(u)) || ~isequal(size(y),size(v)))
     [x, y] = meshgrid(x, y);
 end
 

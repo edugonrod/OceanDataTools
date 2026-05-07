@@ -1,8 +1,8 @@
-function out = mldPyc(P, T, S, z, varargin)
+function out = mixedLayerDepth(P, T, S, z, varargin)
 %MLDPYC  Mixed layer depth and pycnocline depth from vertical profiles
 %
-%   OUT = MLDPYC(P,T,S,Z)
-%   OUT = MLDPYC(...,'Name',Value)
+%   OUT = mixedLayerDepth(P,T,S,Z)
+%   OUT = mixedLayerDepth(...,'Name',Value)
 %
 % Computes mixed layer depth (MLD) and pycnocline depth from density.
 %
@@ -25,16 +25,16 @@ function out = mldPyc(P, T, S, z, varargin)
 % out = mldPyc(P, T, S, z);
 %
 % Use a different density threshold for MLD detection
-% out = mldPyc(P, T, S, z, 'DeltaSigma', 0.02);
+% out = mixedLayerDepth(P, T, S, z, 'DeltaSigma', 0.02);
 %
 % Change reference depth for density anomaly calculation
-% out = mldPyc(P, T, S, z, 'RefDepth', 5);
+% out = mixedLayerDepth(P, T, S, z, 'RefDepth', 5);
 % 
 % Disable TEOS-10 and use fallback equation of state
-% out = mldPyc(P, T, S, z, 'UseTEOS', false);
+% out = mixedLayerDepth(P, T, S, z, 'UseTEOS', false);
 % 
 % Plot density profile with MLD and pycnocline depth
-% out = mldPyc(P, T, S, z);
+% out = mixedLayerDepth(P, T, S, z);
 %
 % k = 1; % profile index
 %

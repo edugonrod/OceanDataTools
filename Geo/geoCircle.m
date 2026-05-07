@@ -1,4 +1,4 @@
-function [xpts, ypts] = geocircle(x, y, radius, varargin)
+function [xpts, ypts] = geoCircle(x, y, radius, varargin)
 %GEOCIRCLE Generate coordinates of a geographic circle.
 %
 %   [XPTS, YPTS] = GEOCIRCLE(X, Y, RADIUS) returns the longitude (XPTS) and
@@ -43,7 +43,7 @@ function [xpts, ypts] = geocircle(x, y, radius, varargin)
 %       a warning is issued.
 %
 %   Example
-%       [x,y] = geocircle(-110.3, 24.1, 100);
+%       [x,y] = geoCircle(-110.3, 24.1, 100);
 %       plot(x,y)
 %
 %   See also KM2DEG

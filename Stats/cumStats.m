@@ -1,4 +1,4 @@
-classdef CumStats
+classdef cumStats
 % CUMSTATS Incremental accumulator for basic statistics using Welford's method.
 %
 % This class maintains cumulative statistics for multidimensional data
@@ -7,7 +7,7 @@ classdef CumStats
 % stable estimates of the mean and variance.
 %
 % USAGE
-%   stats = CumStats(x)
+%   stats = cumStats(x)
 %       Initialize the accumulator using data x.
 %
 %   stats = stats.update(x)

@@ -1,4 +1,4 @@
-function [gstats, ixall, ixgrp] = groupstats(grps, dats, stat)
+function [gstats, ixall, ixgrp] = groupStats(grps, dats, stat)
 %GROUPSTATS Compute statistics for grouped data.
 %
 %   GSTATS = GROUPSTATS(GRPS) returns the number of elements in each group
@@ -58,13 +58,13 @@ function [gstats, ixall, ixgrp] = groupstats(grps, dats, stat)
 %       dats = [5 7 3 4 6 2];
 %       
 %       % Mean per group
-%       groupstats(grps,dats,'mean')
+%       groupStats(grps,dats,'mean')
 %
 %       % Maximum value and global index
-%       [g, ixall] = groupstats(grps,dats,'max')
+%       [g, ixall] = groupStats(grps,dats,'max')
 %
 %       % Maximum with local index within each group
-%       [g, ixall, ixgrp] = groupstats(grps,dats,'max')
+%       [g, ixall, ixgrp] = groupStats(grps,dats,'max')
 %
 %       % Count elements per group
 %       groupstats(grps)

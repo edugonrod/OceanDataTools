@@ -1,4 +1,4 @@
-function land = gshhgland(lonlims, latlims, res)
+function land = gshhgLand(lonlims, latlims, res)
 % GSHHGLAND Extract land polygons from the GSHHG shoreline database.
 %
 %   land = gshhgland(lonlims, latlims)
@@ -48,7 +48,7 @@ function land = gshhgland(lonlims, latlims, res)
 %   lonlims = [-120 -100];
 %   latlims = [15 35];
 %
-%   land = gshhgland(lonlims,latlims,'i');
+%   land = gshhgLand(lonlims,latlims,'i');
 %
 %   figure
 %   mapshow(land)
@@ -60,7 +60,7 @@ function land = gshhgland(lonlims, latlims, res)
 % EGR 201206
 % egonzale@cicese.mx
 
-if nargin == 2
+if nargin < 3 || isempty(res)
     res = 'f'; %default
 end
 

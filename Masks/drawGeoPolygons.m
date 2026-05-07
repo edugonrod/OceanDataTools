@@ -1,4 +1,4 @@
-function polys = drawgeopolygons(np)
+function polys = drawGeoPolygons(np)
 %DRAWGEOPOLYGONS Draw geographic polygons interactively.
 %
 %   POLYS = DRAWGEOPOLYGONS(NP) allows the user to interactively draw one
@@ -27,7 +27,7 @@ function polys = drawgeopolygons(np)
 %   Example
 %       imagesc(lon, lat, data)
 %       axis xy
-%       polys = drawgeopolygons(2);
+%       polys = drawGeoPolygons(2);
 %
 %   See also DRAWPOLYGON, GCA, AXIS
 %

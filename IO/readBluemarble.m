@@ -1,4 +1,4 @@
-function [ima,lonvec,latvec,mask] = readbluemarble(lonlims,latlims,month,domask,tol)
+function [ima,lonvec,latvec,mask] = readBluemarble(lonlims,latlims,month,domask,tol)
 % READBLUEMARBLE Read and crop NASA Blue Marble imagery.
 %
 %   ima = readbluemarble(lonlims,latlims)
@@ -61,7 +61,7 @@ function [ima,lonvec,latvec,mask] = readbluemarble(lonlims,latlims,month,domask,
 %   lonlims = [-120 -100];
 %   latlims = [20 35];
 %
-%   [img,lon,lat,mask] = readbluemarble(lonlims,latlims,[],true);
+%   [img,lon,lat,mask] = readBluemarble(lonlims,latlims,[],true);
 %
 % SEE ALSO
 %   GSHHGLAND, POLYGONS2MASK

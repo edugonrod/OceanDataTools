@@ -1,24 +1,24 @@
-function [hlin, htop, hbot] = shadeanomaly(x, y, varargin)
-%SHADEANOMALY  Plots anomalies as shaded regions above/below a threshold.
+function [hlin, htop, hbot] = shadeAnomaly(x, y, varargin)
+%shadeAnomaly  Plots anomalies as shaded regions above/below a threshold.
 %
-%   SHADEANOMALY(x, y) plots a line with red fill above zero and blue fill below zero.
+%   shadeAnomaly(x, y) plots a line with red fill above zero and blue fill below zero.
 %
-%   SHADEANOMALY(..., 'thresh', T) specifies the threshold(s). T can be a scalar
+%   shadeAnomaly(..., 'thresh', T) specifies the threshold(s). T can be a scalar
 %   or a two-element vector [low high]. Defaults to 0.
 %
-%   SHADEANOMALY(..., 'topcolor', C1, 'bottomcolor', C2) sets the fill colors for
+%   shadeAnomaly(..., 'topcolor', C1, 'bottomcolor', C2) sets the fill colors for
 %   values above and below the threshold. Colors can be RGB triplets or short names.
 %
-%   [hlin, htop, hbot] = SHADEANOMALY(...) returns handles to the line and shaded patches.
+%   [hlin, htop, hbot] = shadeAnomaly(...) returns handles to the line and shaded patches.
 %
 %   This function works with numeric or datetime x-values.
 %
 %   Example:
 %       t = datetime(2023,1,1) + calmonths(0:11);
 %       y = sin(2*pi*(0:11)/12) + 0.1*randn(1,12);
-%       shadeanomaly(t, y, 'thresh', 0, 'topcolor', [1 0 0], 'bottomcolor', [0 0 1]);
+%       shadeAnomaly(t, y, 'thresh', 0, 'topcolor', [1 0 0], 'bottomcolor', [0 0 1]);
 
-% Author: Adapted and simplified by egonzale@cicese.mx, EGR 2025
+% Author: Adapted and simplified by egonzale@cicese.edu.mx, EGR 2025
 % Based on original idea by Chad A. Greene
 
 % ------------------ Error checks ------------------

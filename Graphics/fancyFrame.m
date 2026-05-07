@@ -1,4 +1,4 @@
-function fh = fancyframe(basecolor, oncolor, axs, chlabs)
+function fh = fancyFrame(basecolor, oncolor, axs, chlabs)
 %FANCYFRAME Add a decorative frame around the current axes.
 %
 %   FANCYFRAME adds a stylized frame around the current axes using filled
@@ -36,10 +36,10 @@ function fh = fancyframe(basecolor, oncolor, axs, chlabs)
 %
 %   Example
 %       plot(rand(10,1))
-%       fancyframe
+%       fancyFrame
 %
 %       % Custom colors
-%       fancyframe([0.95 0.95 0.95], [0 0 0], 1, 'no')
+%       fancyFrame([0.95 0.95 0.95], [0 0 0], 1, 'no')
 %
 %   See also FILL, AXIS, GCA
 %

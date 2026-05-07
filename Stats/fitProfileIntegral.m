@@ -46,15 +46,15 @@ end
 [z,ix]=sort(z);x=x(ix);
 
 switch lower(method)
-case 'trapz'
-    zi = z;
-    xi = x;
-case 'smooth'
-    zi = z;
-    xi = smoothdata(x,'sgolay',5);
-case 'pchip'
-    zi = linspace(z(1), z(end), npts);
-    xi = interp1(z, x, zi, 'pchip');
+    case 'trapz'
+        zi = z;
+        xi = x;
+    case 'smooth'
+        zi = z;
+        xi = smoothdata(x,'sgolay',5);
+    case 'pchip'
+        zi = linspace(z(1), z(end), npts);
+        xi = interp1(z, x, zi, 'pchip');
     case 'spline'
         zi = linspace(z(1), z(end), npts);
         pp = csaps(z, x, 0.85);
@@ -82,10 +82,10 @@ case 'pchip'
         profile.mu    = beta(3);
         profile.sigma = abs(beta(4));
         profile.amp   = beta(2);
-    profile.offset= beta(1);
-    profile.fwhm  = 2.355*profile.sigma;
-otherwise
-    error('Unknown method')
+        profile.offset= beta(1);
+        profile.fwhm  = 2.355*profile.sigma;
+    otherwise
+        error('Unknown method')
 end
 
 integral = trapz(zi,xi);

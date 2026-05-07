@@ -1,12 +1,12 @@
-function [dist, cumdist, bearing] = geodistance(lat, lon, mode, units)
+function [dist, cumdist, bearing] = geoDistance(lat, lon, mode, units)
 % GEODISTANCE Great-circle distance on Earth using the Haversine formula
 %
-%   dist = geodistance(lat, lon)
-%   [dist, cumdist] = geodistance(lat, lon)
-%   [dist, cumdist, bearing] = geodistance(lat, lon, 'alongtrack')
+%   dist = geoDistance(lat, lon)
+%   [dist, cumdist] = geoDistance(lat, lon)
+%   [dist, cumdist, bearing] = geoDistance(lat, lon, 'alongtrack')
 %
-%   dist = geodistance(lat, lon, mode)
-%   dist = geodistance(lat, lon, mode, units)
+%   dist = geoDistance(lat, lon, mode)
+%   dist = geoDistance(lat, lon, mode, units)
 %
 % INPUT
 %   lat, lon
@@ -56,19 +56,19 @@ function [dist, cumdist, bearing] = geodistance(lat, lon, mode, units)
 % EXAMPLES
 %
 %   % Distance between stations
-%   d = geodistance(lat, lon);
+%   d = geoDistance(lat, lon);
 %
 %   % Cumulative distance along track
-%   [d, cd] = geodistance(lat, lon);
+%   [d, cd] = geoDistance(lat, lon);
 %
 %   % Distance and bearing along a transect
-%   [d, cd, az] = geodistance(lat, lon, 'alongtrack');
+%   [d, cd, az] = geoDistance(lat, lon, 'alongtrack');
 %
 %   % Distance matrix
-%   D = geodistance(lat, lon, 'matrix');
+%   D = geoDistance(lat, lon, 'matrix');
 %
 %   % Distances in nautical miles
-%   d = geodistance(lat, lon, 'track', 'nm');
+%   d = geoDistance(lat, lon, 'track', 'nm');
 %
 % NOTES
 %   Earth radius used:

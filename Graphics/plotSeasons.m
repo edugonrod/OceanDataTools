@@ -1,5 +1,5 @@
-function xt = pltseasons(fi, ff, zonah, c)
-%PLTSEASONS  Add colored bars to plot showing astronomical seasons
+function xt = plotSeasons(fi, ff, zonah, c)
+%PLOTSEASONS  Add colored bars to plot showing astronomical seasons
 %   XT = PLTSEASONS(FI, FF) adds season bars between dates FI and FF
 %   using UTC time and default gray colors.
 %
@@ -39,7 +39,7 @@ function xt = pltseasons(fi, ff, zonah, c)
 %       ylabel('Temperature anomaly')
 %       
 %       % Add seasons (UTC)
-%       pltseasons([2020,1,1], [2021,1,1])
+%       plotSeasons([2020,1,1], [2021,1,1])
 %
 %       % Example 2: With timezone and custom colors
 %       figure
@@ -51,7 +51,7 @@ function xt = pltseasons(fi, ff, zonah, c)
 %                   0.2 0.2 0.8;  % Summer (blue)
 %                   0.8 0.8 0.2]; % Autumn (yellow)
 %       
-%       pltseasons([2020,1,1], [2021,1,1], -7, mycolors)
+%       plotSeasons([2020,1,1], [2021,1,1], -7, mycolors)
 %
 %   SEE ALSO:
 %       seasons, datenum, datetime, datetick, fill

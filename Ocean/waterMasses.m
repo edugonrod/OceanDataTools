@@ -1,8 +1,8 @@
-function wm = watermasses(wms)
+function wm = waterMasses(wms)
 %WATERMASSES Water mass dictionary (T–S ranges)
 %
-%   wm = watermasses()
-%   wm = watermasses(wms)
+%   wm = waterMasses()
+%   wm = waterMasses(wms)
 %
 % Returns a struct array containing approximate temperature–salinity (T–S)
 % ranges for common ocean water masses. The dictionary includes both
@@ -36,9 +36,9 @@ function wm = watermasses(wms)
 %   classification.
 %
 % EXAMPLE
-%   wm = watermasses();
-%   wm = watermasses('ccw');
-%   wm = watermasses({'ccw','gcw','tsw'});
+%   wm = waterMasses();
+%   wm = waterMasses('ccw');
+%   wm = waterMasses({'ccw','gcw','tsw'});
 %
 % REFERENCES
 %   Lavín, M. F., & Marinone, S. G. (2006).
