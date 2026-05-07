@@ -4,7 +4,7 @@
 
 **OceanDataTools (ODT)** is a MATLAB toolbox for processing, analyzing, and visualizing oceanographic and geophysical datasets.
 
-![ODT example](Images/seaLevel_example.png)
+![ODT example](Images/seaLevel_example.jpg)
 
 The toolbox provides lightweight and modular utilities commonly required in physical and biogeochemical oceanography, including:
 
