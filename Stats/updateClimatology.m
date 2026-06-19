@@ -36,7 +36,7 @@ function updateClimatology(matfile, list, reader, force)
 %       • Avoiding reprocessing months already completed
 %       • Allowing previously incomplete months to be completed
 %       • Updating CumStats accumulators
-%       • Updating the coverage table (tablameses)
+%       • Updating the coverage table (monthTab)
 %       • Recomputing omitted months automatically
 %       • Preserving temporal traceability of processed data
 %
@@ -49,10 +49,13 @@ function updateClimatology(matfile, list, reader, force)
 %       stats
 %           1×12 array of CumStats objects used for incremental updates.
 %
-%       tablameses
+%       monthTab
 %           Table describing temporal coverage of processed months.
 %
-%       mesesomitidos
+%       dailyTimevec
+%           Vector containing all processed daily timestamps.
+%
+%       omitTable
 %           Table listing months with incomplete data coverage.
 %
 %       lonvec, latvec
@@ -61,7 +64,7 @@ function updateClimatology(matfile, list, reader, force)
 % NOTES
 %   • The spatial grid of new data must match the existing climatology.
 %   • Only months not yet processed are evaluated.
-%   • CumStats allows incremental updates without recomputing all data.
+%   • cumStats allows incremental updates without recomputing all data.
 %
 % SEE ALSO
 %   INITCLIMATOLOGY, CUMSTATS
@@ -72,129 +75,119 @@ if nargin < 4
     force = false;
 end
 
-load(matfile, 'stats', 'tablameses', 'lonvec', 'latvec')
-
-fechas = getDatesFromfiles(list);
-yy = year(fechas);
-mm = month(fechas);
-pares = unique([yy mm], 'rows');
-
-% ===== determinar meses a procesar =====
-pares_a_procesar = [];
-
-for k = 1:size(pares,1)
-    y = pares(k,1);
-    m = pares(k,2);
-    dias_mes = eomday(y,m);
-
-    fila = tablameses.year == y & tablameses.month == m;
-
-    if any(fila)
-        continue
-    end
-
-    pares_a_procesar(end+1,:) = [y m];
-end
-
-if isempty(pares_a_procesar)
-    disp('No hay meses que requieran actualización.')
-    return
-end
-
-meses_completados = table([], [], [], [], ...
-    'VariableNames', {'year','month','antes','despues'});
+load(matfile,'stats','monthTab','dailyTimevec','lonvec','latvec')
+dates = getDatesFromfiles(list);
+yy = year(dates);
+mm = month(dates);
+ym = unique([yy mm],'rows');
 
 % ===== procesar solo los necesarios =====
-for k = 1:size(pares_a_procesar,1)
-
-    y = pares_a_procesar(k,1);
-    m = pares_a_procesar(k,2);
-
-    ixfiles = yy == y & mm == m;
-    list_mes = list(ixfiles);
-    dias_mes = eomday(y,m);
-
-    fila = tablameses.year == y & tablameses.month == m;
-    nd_prev = 0;
-
-    if any(fila)
-        nd_prev = tablameses.ndays(fila);
+progressbar('Updating climatology')
+ymProc = [];
+for k = 1:size(ym,1)
+    y = ym(k,1);
+    m = ym(k,2);
+    nDaysMonth = eomday(y,m);
+    ix = monthTab.year == y & monthTab.month == m;
+    if any(ix)
+        if monthTab.ndays(ix) >= nDaysMonth
+            continue
+        end
     end
+    ymProc(end+1,:) = [y, m];
+end
+nMonths = size(ymProc,1);
 
-    [data, lon_new, lat_new, timevec] = reader(list_mes);
+for k = 1:size(ymProc,1)
+    y = ymProc(k,1);
+    m = ymProc(k,2);
+    ixFile = yy == y & mm == m;
+    monthList = list(ixFile);
+    nDaysMonth = eomday(y,m);
+    ix = monthTab.year == y & monthTab.month == m;
 
-    if ~isequal(lon_new, lonvec) || ~isequal(lat_new, latvec)
-        error('La grilla espacial no coincide con la climatología existente.')
+    [data,lonNew,latNew,timevec] = reader(monthList);
+    if ~isequal(lonNew,lonvec) || ~isequal(latNew,latvec)
+        error('Spatial grid does not match existing climatology.')
     end
+    datesAdd = setdiff(unique(timevec(:)),dailyTimevec);
 
-    nd = numel(unique(timevec));
-    cobertura = nd / dias_mes;
-
-    if nd < dias_mes && ~force
-        disp(['Mes incompleto ignorado: ', num2str(y), '-', sprintf('%02d', m), ...
-            ' (', num2str(nd), '/', num2str(dias_mes), ')'])
+    if isempty(datesAdd)
+        disp(['Month already processed: ' num2str(y) '-' sprintf('%02d',m)])
         clear data timevec
         continue
     end
 
-    if force && cobertura < 0.8
-        warning(['Cobertura baja detectada: ', num2str(y), '-', sprintf('%02d', m), ...
-            ' (', sprintf('%.1f%%', cobertura*100), ')'])
-        resp = input('¿Incluir este mes de todas formas? [y/N]: ','s');
+    ixAdd = ismember(timevec,datesAdd);
+    timevec = timevec(ixAdd);
+
+    if ndims(data) == 3
+        data = data(:,:,ixAdd);
+    else
+        data = data(:,ixAdd);
+    end
+
+    nd = numel(unique(timevec));
+    coverage = nd / nDaysMonth;
+
+    if nd < nDaysMonth && ~force
+        disp(['Skipped incomplete month: ' num2str(y) '-' sprintf('%02d',m) ...
+            ' (' num2str(nd) '/' num2str(nDaysMonth) ')'])
+        clear data timevec
+        continue
+    end
+
+    if force && coverage < 0.8
+        warning(['Low coverage detected: ' num2str(y) '-' sprintf('%02d',m) ...
+            ' (' sprintf('%.1f%%',coverage*100) ')'])
+        resp = input('Include this month anyway? [y/N]: ','s');
         if ~strcmpi(resp,'y')
-            disp('Mes omitido por cobertura baja.')
+            disp('Month skipped due to low coverage.')
             clear data timevec
             continue
         end
     end
 
     if isempty(stats(m).count)
-        stats(m) = CumStats(data);
+        stats(m) = cumStats(data);
     else
         stats(m) = stats(m).update(data);
     end
 
-    if any(fila)
-        tablameses.ndays(fila) = tablameses.ndays(fila) + nd;
-        tablameses.mdays(fila) = dias_mes;
-        nd_new = tablameses.ndays(fila);
+    if any(ix)
+        monthTab.ndays(ix) = monthTab.ndays(ix) + nd;
+        nNew = monthTab.ndays(ix);
     else
-        tablameses = [tablameses; {y, m, nd, dias_mes}];
-        nd_new = nd;
+        monthTab = [monthTab; {y,m,nd}];
+        nNew = nd;
     end
 
-    if nd_prev < dias_mes && nd_new >= dias_mes
-        meses_completados = [meses_completados; {y, m, nd_prev, nd_new}];
-    end
-
-    if nd < dias_mes
-        disp(['Mes agregado (INCOMPLETO): ', num2str(y), '-', sprintf('%02d', m)])
+    if nd < nDaysMonth
+        disp(['Added incomplete month: ' num2str(y) '-' sprintf('%02d',m)])
     else
-        disp(['Mes agregado: ', num2str(y), '-', sprintf('%02d', m)])
+        disp(['Added month: ' num2str(y) '-' sprintf('%02d',m)])
     end
-
+    dailyTimevec = unique([dailyTimevec; timevec(:)]);
     clear data timevec
+    progressbar(k/nMonths)
 end
 
-tablameses = sortrows(tablameses, {'year','month'});
-
-dias_mes = tablameses.mdays;
-faltantes = tablameses.ndays < dias_mes;
-
-mesesomitidos = tablameses(faltantes, :);
-mesesomitidos.days_in_month = dias_mes(faltantes);
-mesesomitidos.coverage = mesesomitidos.ndays ./ mesesomitidos.days_in_month;
+monthTab = sortrows(monthTab,{'year','month'});
+nDaysMonth = eomday(monthTab.year,monthTab.month);
+ix = monthTab.ndays < nDaysMonth;
+omitTable = monthTab(ix,:);
+omitTable.daysInMonth = nDaysMonth(ix);
+omitTable.coverage = omitTable.ndays ./ omitTable.daysInMonth;
 
 nx = length(latvec);
 ny = length(lonvec);
-climatology = nan(nx, ny, 12);
+climatology = nan(nx,ny,12);
 
 for m = 1:12
     if ~isempty(stats(m).count)
-        climatology(:, :, m) = stats(m).cmean;
+        climatology(:,:,m) = stats(m).cmean;
     end
 end
-
-save(matfile, 'climatology', 'stats', 'tablameses', 'mesesomitidos', 'lonvec', 'latvec', '-v7.3')
-
-disp('Actualización completada')
+progressbar(1)
+save(matfile,'climatology','stats','monthTab','dailyTimevec','omitTable','lonvec','latvec','-v7.3')
+disp('Update completed')

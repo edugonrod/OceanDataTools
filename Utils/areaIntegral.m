@@ -1,8 +1,8 @@
 function I = areaIntegral(field, lonvec, latvec, mask)
 % AREAINTEGRAL Area integral on a regular latitude–longitude grid
 %
-%   I = areaIntegral(field, lonvec, latvec)
-%   I = areaIntegral(field, lonvec, latvec, mask)
+%   I = areaIntegral(field, latvec, lonvec)
+%   I = areaIntegral(field, latvec, lonvec, mask)
 %
 % Computes the spatial integral of a field defined on a regular
 % latitude–longitude grid. Each grid cell is weighted by its physical
@@ -14,11 +14,11 @@ function I = areaIntegral(field, lonvec, latvec, mask)
 %           [ny nx]
 %           [ny nx nt]
 %
-%   lonvec
-%       Longitude vector (nx)
-%
 %   latvec
 %       Latitude vector (ny)
+%
+%   lonvec
+%       Longitude vector (nx)
 %
 %   mask
 %       Optional logical mask (ny × nx)
@@ -46,16 +46,16 @@ function I = areaIntegral(field, lonvec, latvec, mask)
 % EXAMPLES
 %
 %   % Total heat content proxy
-%   H = areaintegral(sst, lon, lat);
+%   H = areaIntegral(sst, lat, lon);
 %
 %   % Time series of integrated chlorophyll
-%   H = areaintegral(chl, lon, lat);
+%   H = areaIntegral(chl, lat, lon);
 %
 %   % Masked region
-%   H = areaintegral(sst, lon, lat, mask);
+%   H = areaIntegral(sst, lat, lon, mask);
 %
 % SEE ALSO
-%   areamean
+%   areaWeights
 %
 % OceanDataTools
 % 20160306 EGR + IA help
@@ -64,26 +64,13 @@ if nargin < 4
     mask = [];
 end
 
-R = 6371000; % meters
-lonvec = lonvec(:);
-latvec = latvec(:);
-dlon = abs(mean(diff(lonvec)));
-dlat = abs(mean(diff(latvec)));
-dlon = deg2rad(dlon);
-dlat = deg2rad(dlat);
-latrad = deg2rad(latvec);
-
-% area weight
-A = (R^2) .* cos(latrad) .* dlat .* dlon;
-
-% expand to grid
-A = A .* ones(1,length(lonvec));
+A = areaWeights(latvec,lonvec);
 
 if ~isempty(mask)
     field(~mask) = NaN;
 end
 
-if ndims(field) == 2
+if ismatrix(field)
     I = nansum(field .* A,'all');
 else
     A = repmat(A,1,1,size(field,3));

@@ -20,19 +20,17 @@ function mask = maskEddies(eddies,lonvec,latvec)
 %
 % OceanDataTools
 
-ny = numel(latvec);
-nx = numel(lonvec);
-nE = numel(eddies);
-mask = false(ny,nx,nE);
+x = [];
+y = [];
 
-for k = 1:nE
-    x = eddies(k).contour(:,1);
-    y = eddies(k).contour(:,2);
-    [~,in] = polygons2mask(x,y,lonvec,latvec);
-    if isempty(in)
-        continue
-    end
-    m = false(ny,nx);
-    m(in) = true;
-    mask(:,:,k) = m;
+for k = 1:numel(eddies)
+    x = [x; eddies(k).contour(:,1); nan];
+    y = [y; eddies(k).contour(:,2); nan];
 end
+
+if isempty(eddies)
+    mask = false(numel(latvec),numel(lonvec),0);
+    return
+end
+
+[~,mask] = polygonsToMask(x,y,lonvec,latvec, 0,'zeros','split');

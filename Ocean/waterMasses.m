@@ -50,8 +50,9 @@ function wm = waterMasses(wms)
 % EGR 2026 + IA
 
 if nargin < 1 || isempty(wms)
-    error('watermasses:InputRequired', ...
-          'watermasses requires at least one water mass ID.');
+    warning('waterMasses:AllWaterMasses', ...
+        'No water mass ID provided. Returning all water masses.')
+    return
 end
 
 wm = struct([]);

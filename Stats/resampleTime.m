@@ -109,7 +109,7 @@ if isempty(timedim)
 end
 
 if nargin<4 || isempty(fun)
-    fun = @nanmean;
+    fun = 'mean';
 end
 
 ntnew = numel(timevecnew);

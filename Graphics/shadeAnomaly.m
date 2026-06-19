@@ -25,6 +25,7 @@ function [hlin, htop, hbot] = shadeAnomaly(x, y, varargin)
 narginchk(2, inf);
 assert(numel(x) == numel(y), 'x and y must have the same number of elements.');
 assert(isvector(x), 'x and y must be vectors.');
+assert(issorted(x),'x must be monotonically increasing.');
 
 % ------------------ Default values ------------------
 thresh = 0;
@@ -48,11 +49,18 @@ x = x(:);
 y = y(:);
 
 % Convert datetime to datenum if necessary
-if isa(x, 'datetime')
-    xdt = x;
+isdt = isa(x,'datetime');
+if isdt
+    xnum = datenum(x);
 else
-    xdt = datetime(x, 'ConvertFrom', 'datenum');
+    xnum = x;
 end
+
+% NaNs
+ind = isfinite(y);
+x = x(ind);
+y = y(ind);
+xnum = xnum(ind);
 
 % Handle threshold(s)
 if isscalar(thresh)
@@ -63,25 +71,45 @@ else
     hi = thresh(2);
 end
 
-% Prepare top fill
-ytop = y;
-ytop(y <= hi) = hi;
-xtop = [xdt; flipud(xdt)];
-ytop = [ytop; flipud(repmat(hi, size(y)))];
+% Prepare fills
+xplot = [x; x(end); x(1); x(1)];
+yplot = [y; lo; lo; y(1)];
 
-% Prepare bottom fill
-ybot = y;
-ybot(y >= lo) = lo;
-xbot = [xdt; flipud(xdt)];
-ybot = [ybot; flipud(repmat(lo, size(y)))];
+[xct,yct] = polyxpoly(xnum,y,[xnum(1) xnum(end)],[hi hi]);
+[xcb,ycb] = polyxpoly(xnum,y,[xnum(1) xnum(end)],[lo lo]);
+
+xtop = [xnum;xct];
+ytop = [y;yct];
+xbot = [xnum;xcb];
+ybot = [y;ycb];
+
+[xtop,ix] = sort(xtop);
+ytop = ytop(ix);
+[xbot,ix] = sort(xbot);
+ybot = ybot(ix);
+
+ytop(ytop<hi) = hi;
+ybot(ybot>lo) = lo;
+
+if isdt
+    xtop = datetime(xtop,'ConvertFrom','datenum');
+    xbot = datetime(xbot,'ConvertFrom','datenum');
+end
+
+xtop = [xtop(1);xtop;xtop(end)];
+ytop = [hi;ytop;hi];
+
+xbot = [xbot(1);xbot;xbot(end)];
+ybot = [lo;ybot;lo];
 
 % ------------------ Plot ------------------
 hld = ishold;
 hold on;
 
-htop = fill(xtop, ytop, topcolor, 'EdgeColor', 'none');
-hbot = fill(xbot, ybot, bottomcolor, 'EdgeColor', 'none');
-hlin = plot(xdt, y, 'k', 'LineWidth', 1.2);
+htop = patch(xtop,ytop,topcolor,'EdgeColor','none');
+hbot = patch(xbot,ybot,bottomcolor,'EdgeColor','none');
+hlin = plot(xplot,yplot,'k','LineWidth', 0.75);
+uistack(hlin,'top')
 
 if ~hld
     hold off;

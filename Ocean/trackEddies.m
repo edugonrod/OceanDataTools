@@ -70,8 +70,7 @@ for t = 2:nt
             if ~strcmp(tracks(j).polarity,cur(i).polarity)
                 continue
             end
-            d = geodistance([tracks(j).lat(end) lat], [tracks(j).lon(end) lon]);
-            d = d(1);
+            d = geoDistance([tracks(j).lat(end); lat], [tracks(j).lon(end); lon]);
             if d < bestdist && d <= maxdist
                 best = j;
                 bestdist = d;

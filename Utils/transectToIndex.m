@@ -17,6 +17,8 @@ function ix3d = transectToIndex(sizemat, row, col, mode, transect, dim)
 %           [ny, nx]
 %       or
 %           [ny, nx, nz]
+%       or
+%           [ny, nx, nz, nt]
 %
 %   row, col
 %       Grid coordinates. Either vectors:
@@ -70,8 +72,14 @@ function ix3d = transectToIndex(sizemat, row, col, mode, transect, dim)
 %
 % OUTPUT
 %   ix3d
-%       Linear indices expanded along the third dimension:
-%           size = [npoints nz]
+%   Linear indices expanded to match the
+%   third and fourth dimensions when present.
+%
+%   Size examples:
+%
+%   [npoints]
+%   [npoints, nz]
+%   [npoints, nz, nt]
 %
 % NOTES
 %   Indices are ordered along the selected sampling direction (dim).
@@ -98,16 +106,15 @@ function ix3d = transectToIndex(sizemat, row, col, mode, transect, dim)
 %
 % EGR 2026 + IA
 
-if numel(sizemat) == 2
-    sizemat = [sizemat, 1];
-elseif numel(sizemat) ~= 3
-    error('sizemat must have 2 or 3 elements')
+if numel(sizemat) < 2 || numel(sizemat) > 4
+    error('sizemat must have 2 to 4 elements')
 end
+
 ny = sizemat(1);
 nx = sizemat(2);
 
 if strcmp(mode, 'index')
-    ix3d = index2Dto3D(transect(:), sizemat);
+    ix3d = index2Dto4D(transect(:), sizemat);
     return
 end
 
@@ -226,4 +233,4 @@ else
     iy = iy(k);
 end
 
-ix3d = index2Dto3D(sub2ind([ny,nx],iy(:),ix(:)),sizemat);
+ix3d = index2Dto4D(sub2ind([ny,nx],iy(:),ix(:)),sizemat);

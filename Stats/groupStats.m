@@ -76,24 +76,21 @@ function [gstats, ixall, ixgrp] = groupStats(grps, dats, stat)
 % Handle input cases
 if nargin == 1
     % groupstats(grps) -> count
-    dats = ones(size(grps));
+    dats = ones(size(grps,1),1);
     stat = 'sum';
 elseif nargin == 2
     if ischar(dats) || isstring(dats)
-        % groupstats(grps, 'mean') -> stats on grps itself
         stat = dats;
-        dats = grps;
+        dats = ones(size(grps,1),1);
     elseif isempty(dats)
-        % groupstats(grps, []) -> count with ones
-        dats = ones(size(grps));
+        dats = ones(size(grps,1),1);
         stat = 'sum';
     else
-        % groupstats(grps, dats) -> default to mean
         stat = 'mean';
     end
 elseif nargin == 3 && isempty(dats)
     % groupstats(grps, [], 'sum') -> count with ones
-    dats = ones(size(grps));
+    dats = ones(size(grps,1),1);
 end
 
 [unique_grps, ~, id] = unique(grps, 'rows', 'stable');
@@ -150,10 +147,14 @@ switch lower(stat)
 end
 
 % Table output
-if size(unique_grps,2) == 1
-    gstats = table(unique_grps, stats);
-    gstats.Properties.VariableNames = {'grps', stat};
+if istable(unique_grps)
+    gstats = unique_grps;
+    gstats.(stat) = stats;
+elseif size(unique_grps,2) == 1
+    gstats = table(unique_grps,stats);
+    gstats.Properties.VariableNames = {'grps',stat};
 else
     gstats = array2table(unique_grps);
     gstats.(stat) = stats;
 end
+

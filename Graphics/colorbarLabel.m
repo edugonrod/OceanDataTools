@@ -2,10 +2,10 @@ function cbh = colorbarLabel(cbh, label, posi)
 %COLORBARLABEL Add label to colorbar.
 %
 % Usage:
-%   colorbarLabel('text')
-%   colorbarLabel('text',posi)
-%   colorbarLabel(cbh,'text')
-%   colorbarLabel(cbh,'text',posi)
+%   colorbarLabel('label')
+%   colorbarLabel('label',posi)
+%   colorbarLabel(cbh,'label')
+%   colorbarLabel(cbh,'label',posi)
 %
 % posi : scaling factor controlling label distance from colorbar.
 %
@@ -23,9 +23,9 @@ if nargin == 1
 elseif nargin == 2
     % colorbarLabel(cbh,label)
     if ~isgraphics(cbh,'colorbar')
-        posi    = label;
+        posi = label;
         label = cbh;
-        cbh     = [];
+        cbh = [];
     end
 end
 
@@ -53,4 +53,8 @@ else
     p(2) = p(2) * posi;
 end
 cbh.Label.Position = p;
+
+if nargout == 0
+    clear cbh
+end
 

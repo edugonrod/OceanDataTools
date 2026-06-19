@@ -6,7 +6,13 @@
 %   CICESE
 %
 % Version:
-%   2.0.0
+%   2.1.0
+%
+% Highlights:
+%   - Standardized lat/lon coordinate conventions
+%   - Modernized spatial-function APIs using coordinate cell arrays
+%   - Improved documentation and examples
+%   - Bug fixes and internal optimizations
 %
 % -------------------------------------------------------------------------
 % GEO (Geographic utilities)
@@ -136,6 +142,9 @@
 %
 % -------------------------------------------------------------------------
 % GitHub repository:
-%   https://github.com/
+%   https://github.com/edugonrod/OceanDataTools
 %
+% DOI:
+%   https://doi.org/10.5281/zenodo.19115529
+
 % -------------------------------------------------------------------------

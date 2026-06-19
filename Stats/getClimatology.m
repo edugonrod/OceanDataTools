@@ -209,6 +209,14 @@ switch lower(climatology)
         [~, ~, ic] = unique(day(t, 'dayofyear'));
     case {'annual','year', 'yearly', 'yy'}
         [timeunit, ~, ic] = unique(year(t));  % timeunit ya viene ordenado
+        % special case 1 data per year
+        counts = accumarray(ic,1);
+        if all(counts == 1)
+            warning(['One sample per year detected in ''yy''. ', ...
+            'Anomalies computed relative to full-series mean.'])
+            timeunit = 1;
+            ic = ones(size(ic));
+        end
     case {'month_year','mm'}
         tu = [year(t), month(t)];
         [tunit_idx, ~, ic] = unique(tu, 'rows', 'stable');

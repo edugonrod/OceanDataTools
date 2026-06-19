@@ -1,33 +1,37 @@
-function land = gshhgLand(lonlims, latlims, res)
+function land = gshhgLand(latlims, lonlims, res)
 % GSHHGLAND Extract land polygons from the GSHHG shoreline database.
 %
-%   land = gshhgland(lonlims, latlims)
-%   land = gshhgland(lonlims, latlims, res)
+%   land = gshhgLand(latlims, lonlims)
+%   land = gshhgLand(latlims, lonlims, res)
 %
-% Returns land polygons from the GSHHG (Global Self-consistent Hierarchical
-% High-resolution Geography) shoreline database within the specified
-% longitude and latitude limits.
+% Returns land polygons from the GSHHG (Global Self-consistent
+% Hierarchical High-resolution Geography) shoreline database within the
+% specified latitude and longitude limits.
 %
 % INPUTS
-%   lonlims
-%       Two-element vector with longitude limits [min max].
-%
 %   latlims
-%       Two-element vector with latitude limits [min max].
+%       Two-element vector with latitude limits:
+%
+%           [minlat maxlat]
+%
+%   lonlims
+%       Two-element vector with longitude limits:
+%
+%           [minlon maxlon]
 %
 %   res
-%       Resolution of the GSHHG dataset to use:
+%       GSHHG shoreline resolution:
 %
 %           'c'  crude
 %           'l'  low
 %           'i'  intermediate
-%           'h'  high
-%           'f'  full (default)
+%           'h'  high (default)
+%           'f'  full
 %
 % OUTPUT
 %   land
-%       Structure array containing land polygons compatible with
-%       MAPSHOW. Each element contains:
+%       Structure array of land polygons compatible with MAPSHOW,
+%       GEOSHOW, and PATCH. Each element contains:
 %
 %           .Geometry     'Polygon'
 %           .X            longitude coordinates
@@ -35,33 +39,33 @@ function land = gshhgLand(lonlims, latlims, res)
 %           .BoundingBox  polygon bounding box
 %
 % DESCRIPTION
-%   The function reads shoreline polygons from the GSHHG database using
-%   the selected resolution and extracts only Level 1 features (land).
+%   GSHHGLAND reads shoreline polygons from the GSHHG database using the
+%   selected resolution and extracts only Level 1 features (land masses).
 %   Polygons are trimmed to the requested geographic limits using
-%   MAPTRIMP and returned in a format suitable for plotting with MAPSHOW.
+%   MAPTRIMP and returned in a format suitable for plotting.
 %
 % REQUIREMENTS
 %   • The GSHHG shoreline database must be available in the MATLAB path.
 %   • Requires the function GSHHS for reading binary shoreline files.
 %
 % EXAMPLE
-%   lonlims = [-120 -100];
 %   latlims = [15 35];
+%   lonlims = [-120 -100];
 %
-%   land = gshhgLand(lonlims,latlims,'i');
+%   land = gshhgLand(latlims, lonlims, 'i');
 %
 %   figure
 %   mapshow(land)
 %
 % NOTES
-%   The function extracts only Level 1 polygons (land masses). Lakes and
-%   other hierarchical shoreline levels are ignored.
+%   • Only Level 1 polygons (land masses) are extracted.
+%   • Lakes, rivers, and other hierarchical shoreline levels are ignored.
 %
 % EGR 201206
 % egonzale@cicese.mx
 
 if nargin < 3 || isempty(res)
-    res = 'f'; %default
+    res = 'h'; %default
 end
 
 resfile = ['gshhs_', res, '.b'];

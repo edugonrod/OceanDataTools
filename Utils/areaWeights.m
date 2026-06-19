@@ -1,18 +1,18 @@
-function W = areaWeights(lonvec, latvec)
+function W = areaWeights(latvec, lonvec)
 % areaWeights Area weights for regular latitude–longitude grids
 %
-%   W = areaWeights(lonvec, latvec)
+%   W = areaWeights(latvec, lonvec)
 %
 % Computes the physical area of each grid cell on a regular latitude–
 % longitude grid. The weights correspond to the surface area of each
 % cell on a spherical Earth.
 %
 % INPUT
-%   lonvec
-%       Longitude vector (nx)
-%
 %   latvec
 %       Latitude vector (ny)
+%
+%   lonvec
+%       Longitude vector (nx)
 %
 % OUTPUT
 %   W
@@ -42,7 +42,7 @@ function W = areaWeights(lonvec, latvec)
 % EXAMPLES
 %
 %   % compute weights
-%   W = areaWeights(lon,lat);
+%   W = areaWeights(lat, lon);
 %
 %   % weighted mean
 %   m = sum(field .* W,'all') ./ sum(W,'all');
@@ -51,22 +51,20 @@ function W = areaWeights(lonvec, latvec)
 %   I = sum(field .* W,'all');
 %
 % SEE ALSO
-%   areamean, areaintegral
+%   areaWeights, areaintegral
 %
 % OceanDataTools
 % 20160306 EGR + IA help
 
 R = 6371000; % Earth radius (m)
-lonvec = lonvec(:);
-latvec = latvec(:);
 % grid spacing
-dlon = deg2rad(mean(diff(lonvec)));
-dlat = deg2rad(mean(diff(latvec)));
-latrad = deg2rad(latvec);
+dlon = deg2rad(mean(diff(lonvec(:))));
+dlat = deg2rad(mean(diff(latvec(:))));
+latrad = deg2rad(latvec(:));
 
 % area per latitude band
 A = (R^2) .* cos(latrad) .* dlat .* dlon;
 
 % expand to full grid
-W = A .* ones(1,length(lonvec));
+W = A .* ones(1,numel(lonvec));
 

@@ -64,7 +64,7 @@ end
 
 methods
     % Constructor
-    function obj = CumStats(x)
+    function obj = cumStats(x)
         if nargin == 0
             return
         end

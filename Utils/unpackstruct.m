@@ -1,19 +1,70 @@
 function unpackstruct(S,replace,exclude)
-%UNPACKSTRUCT Copy struct fields to caller workspace
-% unpackstruct(S)
-% unpackstruct(S,replace)
-% unpackstruct(S,replace,exclude)
+%UNPACKSTRUCT Copy struct fields to workspace
 %
-% Inputs
-%   S        struct
-%   replace  logical, overwrite existing variables (default false)
-%   exclude  cell array with field names to skip
+%   unpackstruct(S)
+%   unpackstruct(S, replace)
+%   unpackstruct(S, replace, exclude)
 %
-% Example
-%   out = readncocean(files,cfg,lonlims,latlims);
+% Copies fields from a structure into the MATLAB
+% base workspace as individual variables.
+%
+% INPUT
+%
+%   S
+%       Structure to unpack.
+%
+%   replace
+%       Logical flag indicating whether existing
+%       variables should be overwritten.
+%
+%       Default:
+%
+%           false
+%
+%   exclude
+%       Cell array containing field names to skip.
+%
+%       Default:
+%
+%           {}
+%
+% OUTPUT
+%
+%   Variables are created in the MATLAB base
+%   workspace using structure field names.
+%
+% DESCRIPTION
+%
+%   The function copies structure fields as
+%   individual variables to the MATLAB base
+%   workspace.
+%
+%   Existing variables are preserved unless
+%   replace = true.
+%
+%   Specific fields may be excluded using
+%   the exclude input.
+%
+% EXAMPLES
+%
+%   unpackstruct(S)
+%
+%   unpackstruct(S, true)
+%
+%   unpackstruct(S, false, ...
+%       {'units', 'longname', 'palette'})
+%
+%   out = readOceanNC(cfg);
+%
 %   unpackstruct(out)
-%   unpackstruct(out,true)
-%   unpackstruct(out,false,{'units','longname','palette'})
+%
+% SEE ALSO
+%
+%   STRUCT
+%   ASSIGNIN
+%   READOCEANNC
+%
+% EGR 2016 + IA help
 
 if nargin < 2 || isempty(replace)
     replace = false;
@@ -35,5 +86,5 @@ for k = 1:numel(f)
             continue
         end
     end
-    assignin('caller',name,S.(name));
+    assignin('base', name, S.(name));
 end

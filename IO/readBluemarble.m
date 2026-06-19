@@ -121,8 +121,8 @@ if domask
     else
         res = 'l';
     end
-    land = gshhgland(lonlims, latlims, res);
-    mask = polygonsToMask([land.X]', [land.Y]', lonvec, latvec, tol);
+    land = gshhgLand(latlims, lonlims, res);
+    mask = polygonsToMask([land.Y]', [land.X]', latvec, lonvec, tol);
     ocean = isnan(mask);
     ima = im2double(ima) + ocean;
 end

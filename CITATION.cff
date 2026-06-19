@@ -1,4 +1,4 @@
-cff-version: 1.2.0
+cff-version: 2.1.0
 title: OceanDataTools
 message: If you use this toolbox, please cite it using the metadata below.
 type: software
@@ -7,7 +7,7 @@ authors:
   - family-names: Gonzalez Rodriguez
     given-names: Eduardo
     affiliation: CICESE
-    email: egonzale@cicese.mx
+    email: egonzale@cicese.edu.mx
 
 abstract: >
   OceanDataTools is a MATLAB toolbox for processing, analyzing,
@@ -27,10 +27,11 @@ keywords:
 
 license: MIT
 
-repository-code: https://github.com/USER/OceanDataTools
-url: https://github.com/USER/OceanDataTools
+repository-code: https://github.com/edugonrod/OceanDataTools
+url: https://github.com/edugonrod/OceanDataTools
+
 
 version: 1.0.1
 doi: https://doi.org/10.5281/zenodo.19115529
-date-released: 2026-03-19
+date-released: 2026-19-19
 

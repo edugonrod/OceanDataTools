@@ -1,0 +1,18 @@
+{
+  "title": "OceanDataTools (ODT)",
+  "description": "MATLAB toolbox for oceanographic data analysis and visualization.",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Gonzalez Rodriguez, Eduardo",
+      "affiliation": "CICESE, Unidad Academica La Paz"
+    }
+  ],
+  "keywords": [
+    "oceanography",
+    "marine geomatics",
+    "remote sensing",
+    "geophysical data",
+    "ocean data analysis"
+  ]
+}

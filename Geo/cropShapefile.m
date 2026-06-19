@@ -1,48 +1,55 @@
-function land = (shpfile, lonlims, latlims)
+function land = (shpfile, {latlimits,lonlimits})
 %CROPSHAPEFILE Crop shapefile polygons to a geographic bounding box.
 %
-%   land = cropShapefile(shpfile, lonlims, latlims)
+% Syntax
+%   land = cropShapefile(shpfile,limits)
 %
-% Extracts the portion of a shapefile contained within the geographic
-% limits defined by longitude and latitude ranges.
+% Description
+%   cropShapefile extracts the portion of a shapefile contained within
+%   the geographic limits defined by latitude and longitude ranges.
 %
-% INPUT
+% Inputs
 %   shpfile
 %       Structure obtained from SHAPEREAD containing polygon geometry.
 %
-%   lonlims
-%       Two-element vector defining longitude limits:
+%   limits
+%       Cell array containing geographic limits:
 %
-%           [lonmin lonmax]
+%           {latlimits,lonlimits}
 %
-%   latlims
-%       Two-element vector defining latitude limits:
+%       where:
 %
-%           [latmin latmax]
+%           latlimits = [latmin, latmax]
+%           lonlimits = [lonmin, lonmax]
 %
-% OUTPUT
+% Outputs
 %   land
 %       Structure containing cropped polygons that can be directly
 %       plotted using MAPSHOW.
 %
-% DESCRIPTION
-%   The function concatenates the polygon coordinates stored in the
+% Description
+%   The function concatenates polygon coordinates stored in the
 %   shapefile structure, trims them using MAPTRIMP, and returns a
-%   simplified polygon structure compatible with MAPSHOW.
+%   polygon structure compatible with MAPSHOW.
 %
-% EXAMPLE
+% Examples
+%
 %   S = shaperead('coast.shp');
 %
-%   land = cropShapefile(S, [-120 -105], [20 35]);
+%   land = cropShapefile(S,{[20 35],[-120 -105]});
 %
-%   mapshow(land,'DisplayType','polygon','FaceColor',[0.8 0.8 0.8])
+%   mapshow(land,'DisplayType','polygon', 'FaceColor',[0.8 0.8 0.8])
 %
-% SEE ALSO
+% See also
 %   SHAPEREAD, MAPSHOW, MAPTRIMP
 %
 % EGR
-% 20151020
+% 20251020
 
+latlimits = selectors{1};
+lonlimits = selectors{2};
+
+[lat,lon] = maptrimp(lat,lon,latlimits,lonlimits);
 X = {shpfile.X};
 Y = {shpfile.Y};
 Longs = cell2mat(X)';

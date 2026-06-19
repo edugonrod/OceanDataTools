@@ -1,7 +1,10 @@
-function datanc = readOceanNC(cfg, lonlims, latlims)
+function datanc = readOceanNC(cfg, latlims, lonlims, varargin)
 %readOceanNC Read and subset oceanographic NetCDF datasets
 %
-%   out = readOceanNC(cfg,lonlims,latlims)
+%   out = readOceanNC(cfg,latlims,lonlims)
+%   out = readOceanNC(cfg,latlims,lonlims,'unpack')
+%   out = readOceanNC(cfg,latlims,lonlims,'unpack',replace)
+%   out = readOceanNC(cfg,latlims,lonlims,'unpack',replace,exclude)
 %
 %   Reads gridded variables from one or more NetCDF files and extracts a
 %   geographic subset defined by longitude and latitude limits.
@@ -10,6 +13,9 @@ function datanc = readOceanNC(cfg, lonlims, latlims)
 %   satellite products, reanalysis and numerical model outputs. Variables
 %   are automatically reordered to LAT × LON × ... × FILE and concatenated
 %   along the last dimension when multiple files are provided.
+%   
+%   Optionally, output fields can be automatically unpacked into the 
+%   MATLAB base workspace.
 %
 %   INPUTS
 %
@@ -18,11 +24,40 @@ function datanc = readOceanNC(cfg, lonlims, latlims)
 %             coordinate names detected in the dataset. If multiple files 
 %             are provided, they are appended along the last dimension.
 %
+%   latlims   Two-element vector specifying latitude limits:
+%                 [latmin latmax]
+%
 %   lonlims   Two-element vector specifying longitude limits:
 %                 [lonmin lonmax]
 %
-%   latlims   Two-element vector specifying latitude limits:
-%                 [latmin latmax]
+%
+%   'unpack'
+%       Optional flag to unpack output variables
+%       into the MATLAB base workspace using
+%       UNPACKSTRUCT.
+%
+%       Syntax:
+%
+%           'unpack'
+%
+%       Equivalent to:
+%
+%           unpackstruct(out)
+%
+%       Additional inputs are passed directly
+%       to UNPACKSTRUCT:
+%
+%           'unpack', replace
+%
+%           'unpack', replace, exclude
+%
+%       Examples:
+%
+%           readOceanNC(cfg,[],[],'unpack')
+%
+%           readOceanNC(cfg,[],[], 'unpack', true)
+%
+%           readOceanNC(cfg,[],[], 'unpack', false, {'units','longname'})
 %
 %   LONGITUDE REFERENCE SYSTEM
 %   The behaviour of longitude subsetting depends on cfg.lonref, which is
@@ -51,8 +86,8 @@ function datanc = readOceanNC(cfg, lonlims, latlims)
 %   OUTPUT
 %   out       Structure containing the extracted data and metadata.
 %             Coordinates
-%               out.lonvec
 %               out.latvec
+%               out.lonvec
 %
 %             Optional coordinate
 %               out.depth
@@ -121,7 +156,7 @@ function datanc = readOceanNC(cfg, lonlims, latlims)
 %       [cfg,info] = ncoceaninfo('adt.nc');
 %       lonlims = [-130 -110];
 %       latlims = [20 35];
-%       out = readncocean(cfg,lonlims,latlims);
+%       out = readncocean(cfg,latlims, lonlims);
 %       imagesc(out.lonvec,out.latvec,out.adt)
 %       axis xy
 %
@@ -130,25 +165,45 @@ function datanc = readOceanNC(cfg, lonlims, latlims)
 %           'adt_20200102.nc'
 %           'adt_20200103.nc'};
 %       [cfg,info] = ncoceaninfo(files{1});
-%       out = readncocean(cfg,[-130 -110],[20 35]);
+%       out = readncocean(cfg,[20, 35],[-130, -110]);
 %       size(out.adt)
 %
 %   EXAMPLE 3: Satellite SST
 %       files = dir('*.L3m*.nc');
 %       files = {files.name};
 %       [cfg,info] = ncoceaninfo(files{1});
-%       out = readncocean(cfg,[-120 -100],[15 30]);
+%       out = readncocean(cfg,[15, 30],[-120, -100]);
 %       imagesc(out.lonvec,out.latvec,out.sst(:,:,1))
 %       axis xy
 %
-%   SEE ALSO
-%       NCOCEANINFO
-%       NCREAD
-%       NCINFO
+%   EXAMPLE 4: Automatic unpack
 %
-%   Author: EGR + IA help
+%       out = readOceanNC(cfg, ...
+%           latlims, lonlims, ...
+%           'unpack');
+%
+%       % Variables such as:
+%       %   lonvec
+%       %   latvec
+%       %   timevec
+%       %   <varname>
+%       % are created automatically.
+%
+%   SEE ALSO
+%       NCOCEANINFO, NCREAD, NCINFO, UNPACKSTRUCT
+%
+%   Author: EGR 2016 + IA help
 
 ncfiles = cfg.filename;
+
+ixunpack = find(strcmpi(varargin, 'unpack'), 1);
+if isempty(ixunpack)
+    unpackflag = false;
+    unpackargs = {};
+else
+    unpackflag = true;
+    unpackargs = varargin(ixunpack+1:end);
+end
 
 if ischar(ncfiles) || isstring(ncfiles)
     ncfiles = cellstr(ncfiles);
@@ -160,12 +215,12 @@ allvars = {info0.Variables.Name};
 
 Lat = ncread(file0,cfg.latname);
 Lon = ncread(file0,cfg.lonname);
-if nargin < 2 || isempty(lonlims)
-    lonlims = [min(Lon(:)) max(Lon(:))];
+if nargin < 2 || isempty(latlims)
+    latlims = [min(Lat(:)) max(Lat(:))];
 end
 
-if nargin < 3 || isempty(latlims)
-    latlims = [min(Lat(:)) max(Lat(:))];
+if nargin < 3 || isempty(lonlims)
+    lonlims = [min(Lon(:)) max(Lon(:))];
 end
 
 if isfield(cfg,'lonref')
@@ -219,7 +274,8 @@ datanc.latvec = latvec;
 
 if isfield(cfg,'zname')
     z = ncread(file0,cfg.zname);
-    datanc.depth = double(z(:));
+    zname = lower(cfg.zname);
+    datanc.([zname 'vec']) = double(z(:));
 end
 
 nvars = numel(cfg.index);
@@ -275,9 +331,6 @@ for v = 1:nvars
     if ~isempty(lname)
         datanc.longname.(varname) = lname;
     end
-
-    sf = double(getattr(file0,varname,'scale_factor',1));
-    ao = double(getattr(file0,varname,'add_offset',0));
     fillv = getattr(file0,varname,'_FillValue',[]);
     missv = getattr(file0,varname,'missing_value',[]);
     isKelvin = false;
@@ -349,9 +402,11 @@ for v = 1:nvars
         datanc.lonvec = flip(datanc.lonvec);
         dat = flip(dat,2);
     end
-    if isfield(datanc,'depth')
-        if datanc.depth(1) > datanc.depth(end)
-            datanc.depth = flip(datanc.depth);
+    if isfield(cfg,'zname')
+        zname = lower(cfg.zname);
+        zvecname = [zname 'vec'];
+        if datanc.(zvecname)(1) > datanc.(zvecname)(end)
+            datanc.(zvecname) = flip(datanc.(zvecname));
             dat = flip(dat,3);
         end
     end
@@ -362,6 +417,11 @@ ipal = find(strcmpi(vars,'palette'),1);
 if ~isempty(ipal)
     datanc.palette = ncread(file0,'palette');
 end
+
+if unpackflag
+    unpackstruct(datanc, unpackargs{:});
+end
+
 end
 
 function val = getattr(file,var,att,default)

@@ -1,8 +1,8 @@
-function initClimatology(varname, lista, reader, force)
+function initClimatology(varname, list, reader, force)
 % INITCLIMATOLOGY Initialize an incremental monthly climatology dataset.
 %
-%   INITCLIMATOLOGY(varname, lista, reader)
-%   INITCLIMATOLOGY(varname, lista, reader, force)
+%   INITCLIMATOLOGY(varname, list, reader)
+%   INITCLIMATOLOGY(varname, list, reader, force)
 %
 % Creates a MAT file containing a monthly climatology and the associated
 % incremental statistics required for future updates.
@@ -10,8 +10,9 @@ function initClimatology(varname, lista, reader, force)
 % The output file contains:
 %   climatology     - monthly climatology (mean values)
 %   stats           - 1x12 array of CumStats objects (one per month)
-%   tablameses      - table describing the months included
-%   meses_omitidos  - table listing skipped months (incomplete coverage)
+%   monthTab        - table describing the processed months
+%   omitTable       - table listing incomplete months
+%   dailyTimevec    - vector of processed daily timestamps
 %   lonvec          - longitude vector
 %   latvec          - latitude vector
 %
@@ -21,7 +22,7 @@ function initClimatology(varname, lista, reader, force)
 %
 %           varname_climatology.mat
 %
-%   lista
+%   list
 %       List of files to process.
 %
 %   reader
@@ -44,11 +45,11 @@ function initClimatology(varname, lista, reader, force)
 %
 %   The routine:
 %
-%       • Processes data month by month (memory efficient)
+%       • Processes data month by month
 %       • Supports multiple years of data
-%       • Verifies that each month is complete using the actual time vector
+%       • Verifies monthly completeness using the time vector
 %       • Initializes CumStats accumulators for each calendar month
-%       • Produces a MAT file ready for incremental climatology updates
+%       • Produces a MAT file ready for incremental updates
 %
 % OUTPUT FILE CONTENTS
 %   climatology
@@ -58,93 +59,102 @@ function initClimatology(varname, lista, reader, force)
 %       1×12 array of CumStats objects used to accumulate statistics for
 %       each month of the year.
 %
-%   tablameses
-%       Table listing the months included in the climatology with their
-%       temporal coverage.
+%   monthTab
+%       Table listing the processed months and their temporal coverage.
 %
-%   meses_omitidos
+%   omitTable
 %       Table listing months excluded due to incomplete data coverage.
+%
+%   dailyTimevec
+%       Vector containing all processed daily timestamps.
 %
 %   lonvec, latvec
 %       Spatial coordinate vectors associated with the data grid.
 %
 % NOTES
-%   The generated MAT file is intended to be used later for incremental
-%   updates as new data become available, without recomputing the entire
-%   climatology.
+%   The generated MAT file is intended for incremental climatology updates
+%   as new data become available, without recomputing the entire dataset.
 %
 % EGR 20260306
 
 if nargin < 4
     force = false;
 end
-fechas = getDatesFromfiles(lista);
-yy = year(fechas);
-mm = month(fechas);
-pares = unique([yy mm], 'rows');
 
-tablameses = table([], [], [], [], 'VariableNames', {'year','month','ndays','mdays'});
-meses_omitidos = table([], [], [], [], [], 'VariableNames', {'year','month','ndays','days_in_month','coverage'});
+dates = getDatesFromfiles(list);
+yy = year(dates);
+mm = month(dates);
+ym = unique([yy mm],'rows');
 
-stats(12) = CumStats;
+monthTab = table([],[],[], ...
+    'VariableNames',{'year','month','ndays'});
 
-for k = 1:size(pares, 1)
-    y = pares(k, 1);
-    m = pares(k, 2);
-    ixfiles = yy == y & mm == m;
-    lista_mes = lista(ixfiles);
-    dias_mes = eomday(y, m);
+omitTable = table([],[],[],[],[], ...
+    'VariableNames',{'year','month','ndays','daysInMonth','coverage'});
 
-    [data, lonvec, latvec, timevec] = reader(lista_mes);
+stats(12) = cumStats;
+dailyTimevec = datetime.empty(0,1);
+nMonths = size(ym,1);
+progressbar('Processing climatology')
+for k = 1:size(ym,1)
+    y = ym(k,1);
+    m = ym(k,2);
+    ixFile = yy == y & mm == m;
+    monthList = list(ixFile);
+    nDaysMonth = eomday(y,m);
+
+    [data,lonvec,latvec,timevec] = reader(monthList);
     nd = numel(unique(timevec));
-    cobertura = nd / dias_mes;
-    if nd < dias_mes && ~force
-        disp(['Mes incompleto ignorado: ', num2str(y), '-', sprintf('%02d', m), ...
-            ' (', num2str(nd), '/', num2str(dias_mes), ')'])
-        meses_omitidos = [meses_omitidos; {y, m, nd, dias_mes, cobertura}];
+    coverage = nd / nDaysMonth;
+    if nd < nDaysMonth && ~force
+        disp(['Skipped incomplete month: ' num2str(y) '-' sprintf('%02d',m) ...
+            ' (' num2str(nd) '/' num2str(nDaysMonth) ')'])
+        omitTable = [omitTable; {y,m,nd,nDaysMonth,coverage}];
         clear data timevec
         continue
     end
 
-    if force && cobertura < 0.0
-        warning(['Cobertura baja detectada: ', num2str(y), '-', sprintf('%02d', m), ...
-            ' (', sprintf('%.1f%%', cobertura*100), ')'])
-        resp = input('¿Incluir este mes de todas formas? [y/N]: ','s');
+    if force && coverage < 0.8
+        warning(['Low coverage detected: ' num2str(y) '-' sprintf('%02d',m) ...
+            ' (' sprintf('%.1f%%',coverage*100) ')'])
+        resp = input('Include this month anyway? [y/N]: ','s');
         if ~strcmpi(resp,'y')
-            disp('Mes omitido por cobertura baja.')
+            disp('Month skipped due to low coverage.')
             clear data timevec
             continue
         end
     end
 
     if isempty(stats(m).count)
-        stats(m) = CumStats(data);
+        stats(m) = cumStats(data);
     else
         stats(m) = stats(m).update(data);
     end
-
-    tablameses = [tablameses; {y, m, nd, dias_mes}];
-    if nd < dias_mes
-        disp(['Mes agregado (INCOMPLETO): ', num2str(y), '-', sprintf('%02d', m)])
+    stats = stats(:);
+    
+    monthTab = [monthTab; {y,m,nd}];
+    if nd < nDaysMonth
+        disp(['Added incomplete month: ' num2str(y) '-' sprintf('%02d',m)])
     else
-        disp(['Mes agregado: ', num2str(y), '-', sprintf('%02d', m)])
+        disp(['Added month: ' num2str(y) '-' sprintf('%02d',m)])
     end
-
+    dailyTimevec = unique([dailyTimevec; timevec(:)]);
     clear data timevec
+    progressbar(k/nMonths)
 end
 
-tablameses = sortrows(tablameses, {'year','month'});
-meses_omitidos = sortrows(meses_omitidos, {'year','month'});
+monthTab = sortrows(monthTab,{'year','month'});
+omitTable = sortrows(omitTable,{'year','month'});
 
 nx = length(latvec);
 ny = length(lonvec);
-climatology = nan(nx, ny, 12);
+climatology = nan(nx,ny,12);
 
 for m = 1:12
     if ~isempty(stats(m).count)
-        climatology(:, :, m) = stats(m).cmean;
+        climatology(:,:,m) = stats(m).cmean;
     end
 end
-
-outfile = [varname, '_climatology.mat'];
-save(outfile, 'climatology', 'stats', 'tablameses', 'meses_omitidos', 'lonvec', 'latvec', '-v7.3')
+progressbar(1)
+outfile = [varname '_climatology.mat'];
+save(outfile,'climatology','stats','monthTab','omitTable', 'dailyTimevec','lonvec','latvec','-v7.3')

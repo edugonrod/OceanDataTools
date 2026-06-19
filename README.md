@@ -1,6 +1,8 @@
 # OceanDataTools (ODT)
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19547383.svg)](https://doi.org/10.5281/zenodo.19547383)
+Version 2.1
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19115529.svg)](https://doi.org/10.5281/zenodo.19115529)
 
 **OceanDataTools (ODT)** is a MATLAB toolbox for processing, analyzing, and visualizing oceanographic and geophysical datasets.
 
@@ -22,6 +24,23 @@ ODT is designed to provide reusable scientific utilities with minimal dependenci
 
 ---
 
+## What's New in v2.1
+
+Version 2.1 focuses on API consistency, toolbox modernization, and improved usability.
+
+Major changes include:
+
+- Standardized coordinate ordering using the `lat, lon` convention across the toolbox.
+- Adoption of cell-array coordinate syntax in many spatial functions:
+  
+      {latvec, lonvec}
+      {latpoly, lonpoly}
+
+- Improved consistency between interpolation, extraction, masking, and polygon utilities.
+- Updated documentation and examples.
+- Numerous bug fixes and internal improvements.
+
+These changes simplify function usage, improve readability, and provide a more consistent user experience throughout OceanDataTools.
 # Installation
 
 Clone the repository and add it to your MATLAB path:
@@ -299,7 +318,8 @@ wyrcmap
 # Example
 
 ```matlab
-out = readOceanNC('file.nc');
+cfg = infoOceanNc('file.nc');
+out = readOceanNC(cfg);
 
 [u,v] = geostrophicVelocity(out.adt,out.lonvec,out.latvec);
 

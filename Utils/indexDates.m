@@ -193,8 +193,8 @@ switch type
             error('For ''range'', provide two limits.');
         end
         if isa(dates,'datetime')
-            t0 = dates(1);
-            t1 = dates(2);
+            t0 = dateshift(dates(1), 'start', 'day');
+            t1 = dateshift(dates(2), 'end', 'day');
         elseif isnumeric(dates)
             % -------- YEAR RANGE --------
             if isvector(dates) && all(dates >= 0 & dates < 10000)

@@ -1,8 +1,8 @@
-function polys = optimizePolygons(x, y, tolerance)
+function polys = optimizePolygons(lat, lon, tolerance)
 % OPTIMIZEPOLYGONS Optimize NaN-separated polygons for fast map plotting.
 %
-%   polys = optimizePolygons(x, y)
-%   polys = optimizePolygons(x, y, tolerance)
+%   polys = optimizePolygons(lat, lon)
+%   polys = optimizePolygons(lat, lon, tolerance)
 %
 % Converts coordinate vectors containing NaN-separated polygons into an
 % optimized structure array suitable for fast plotting with MAPSHOW and
@@ -13,7 +13,7 @@ function polys = optimizePolygons(x, y, tolerance)
 % complex polygon datasets (e.g., GSHHG coastlines).
 %
 % INPUTS
-%   x, y
+%   lat, lon
 %       Coordinate vectors containing polygon vertices. Individual
 %       polygons must be separated by NaN values.
 %
@@ -53,7 +53,7 @@ function polys = optimizePolygons(x, y, tolerance)
 %   plotting large geographic datasets.
 %
 % EXAMPLE
-%   polys = optimizePolygons(x, y, 0.01);
+%   polys = optimizePolygons(lat, lon, 0.01);
 %   mapshow(polys)
 %
 % SEE ALSO
@@ -66,14 +66,14 @@ if nargin < 3
 end
 
 % Validate input sizes
-if numel(x) ~= numel(y)
-    error('Input vectors x and y must be the same length.');
+if numel(lat) ~= numel(lon)
+    error('Input vectors lat and lon must be the same length.');
 end
 
 % Find the start and end indices of each polygon (vectorized)
-x = x(:);
-y = y(:);
-nanMask = isnan(x) | isnan(y);
+lat = lat(:);
+lon = lon(:);
+nanMask = isnan(lat) | isnan(lon);
 notNan = ~nanMask;
 transitions = diff([false; notNan; false]);
 ini = find(transitions == 1);   % Starts of polygons
@@ -88,8 +88,8 @@ polys(n,1).BoundingBox = [];
 
 % Fill in the struct array
 for P = 1:n
-    lons = x(ini(P):fin(P));
-    lats = y(ini(P):fin(P));
+    lons = lon(ini(P):fin(P));
+    lats = lat(ini(P):fin(P));
 
     % Apply simplification if tolerance > 0
     if tolerance > 0
@@ -100,5 +100,4 @@ for P = 1:n
     polys(P).Y = lats(:)';
     polys(P).Geometry = 'Polygon';
     polys(P).BoundingBox = [min(lons), min(lats); max(lons), max(lats)];
-end
 end

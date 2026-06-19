@@ -8,23 +8,38 @@ function [curlTau, ekmanPump, lonC, latC] = windStressCurl(xi, yi, u, v)
 %
 % INPUT
 %   xi, yi
-%       Longitude and latitude coordinates. Can be vectors or matrices.
+%       Longitude (xi) and latitude (yi) coordinates.
+%       Can be vectors or 2D matrices.
+%       If vectors are provided, they are internally expanded to a
+%       latitude x longitude grid using ndgrid().
 %
 %   u, v
-%       Zonal and meridional wind velocity components (m/s).
-%       Must have the same dimensions as xi and yi.
+%       Zonal and meridional wind velocity components (m s^-1).
+%       Dimensions must be:
+%       [length(lat) x length(lon)]
+%       or
+%       [length(lat) x length(lon) x time]
+%       where:
+%       dim1 = latitude
+%       dim2 = longitude
+%       dim3 = time (optional)
 %
 % OUTPUT
 %   curlTau
-%       Curl of wind stress (N m^-3)
+%       Curl of wind stress (N m^-3).
+%       Computed on a centered grid with dimensions:
+%       [length(lat)-1 x length(lon)-1]
+%       or
+%       [length(lat)-1 x length(lon)-1 x time]
 %
 %   ekmanPump
-%       Ekman pumping velocity (m s^-1)
+%       Ekman pumping velocity (m s^-1).
 %       Positive values indicate upwelling.
 %       Negative values indicate downwelling.
 %
 %   lonC, latC
-%       Coordinates of the centered grid where curl is evaluated.
+%       Longitude and latitude vectors of the centered grid
+%       where curl and Ekman pumping are evaluated.
 %
 % DESCRIPTION
 %   The function performs the following steps:
@@ -35,27 +50,56 @@ function [curlTau, ekmanPump, lonC, latC] = windStressCurl(xi, yi, u, v)
 %       4. Calculates wind stress curl on a spherical Earth.
 %       5. Computes Ekman pumping velocity.
 %
+%   Wind stress is computed as:
+%
+%       tau = rho_air * Cd * |U| * U
+%
 %   The curl is computed using geographic derivatives:
 %
 %       curl(tau) = d(tau_y)/dx - d(tau_x)/dy
 %
-%   where distances are converted from degrees to meters.
+%   where geographic distances are converted from degrees to meters
+%   assuming a spherical Earth.
+%
+%   Ekman pumping velocity is computed as:
+%
+%       wE = curl(tau) / (rho_w * f)
+%
+%   where f is the Coriolis parameter.
 %
 % REFERENCES
 %   Gill, A. E. (1982), Atmosphere-Ocean Dynamics.
-%   Large, W. G. & Pond, S. (1981), J. Phys. Oceanogr.
+%   Large, W. G. and Pond, S. (1981), J. Phys. Oceanogr.
 %   Trenberth, K. E. et al. (1990), J. Phys. Oceanogr.
 %
-% EGR
+% EGR 2016 + IA
 
 % Grid handling
 if isvector(xi) && isvector(yi)
-    [xi, yi] = meshgrid(xi, yi);
+    % Force row/column convention
+    lon = xi(:)';
+    lat = yi(:);
+    % Create grid (lat x lon)
+    [yi, xi] = ndgrid(lat, lon);
+else
+    validateattributes(xi, {'numeric'}, {'2d'})
+    validateattributes(yi, {'numeric'}, {'size', size(xi)})
+    % Recover coordinate vectors
+    lon = xi(1,:);
+    lat = yi(:,1);
 end
-validateattributes(xi, {'numeric'}, {'2d'})
-validateattributes(yi, {'numeric'}, {'size', size(xi)})
-validateattributes(u,  {'numeric'}, {'size', size(xi)})
-validateattributes(v,  {'numeric'}, {'size', size(xi)})
+% Validate wind arrays
+validateattributes(u, {'numeric'}, {'nonempty'})
+validateattributes(v, {'numeric'}, {'size', size(u)})
+
+% Allow 2D or 3D winds: lat x lon x time
+if ndims(u) < 2 || ndims(u) > 3
+    error('u and v must be 2D or 3D arrays.')
+end
+% Spatial dimensions must match grid
+if size(u,1)~=length(lat) || size(u,2)~=length(lon)
+    error('u and v must have size [length(lat) x length(lon) x time].');
+end
 
 % Constants
 rho_air = 1.2;          % kg m^-3
@@ -77,26 +121,34 @@ tau_x = rho_air .* cd .* wmag .* u;
 tau_y = rho_air .* cd .* wmag .* v;
 
 % Convert grid spacing to meters
-lon = xi;
-lat = yi;
-dlat = diff(lat,1,1);
-dlon = diff(lon,1,2);
+dlat = diff(yi,1,1);
+dlon = diff(xi,1,2);
 dy = deg2rad(dlat) * R;
-dx = deg2rad(dlon) .* R .* cosd(lat(:,1:end-1));
+dx = deg2rad(dlon) .* R .*cosd(yi(:,1:end-1));
 
 % Derivatives
+% Expand metric terms if data are 3D
+if ndims(u) == 3
+    dx = reshape(dx, size(dx,1), size(dx,2), 1);
+    dy = reshape(dy, size(dy,1), size(dy,2), 1);
+end
 dtauy_dx = diff(tau_y,1,2) ./ dx;
 dtaux_dy = diff(tau_x,1,1) ./ dy;
+
 % Center grid
-dtauy_dx = dtauy_dx(1:end-1,:);
-dtaux_dy = dtaux_dy(:,1:end-1);
+dtauy_dx = dtauy_dx(1:end-1,:,:);
+dtaux_dy = dtaux_dy(:,1:end-1,:);
 curlTau = dtauy_dx - dtaux_dy;
 % Center coordinates
-lonC = lon(1:end-1,1:end-1);
-latC = lat(1:end-1,1:end-1);
+lonC = (lon(1:end-1) + lon(2:end))/2;
+latC = (lat(1:end-1) + lat(2:end))/2;
 
 % Ekman pumping
 f = 2 * omega .* sind(latC);
+% Expand Coriolis parameter if 3D
+if ndims(curlTau) == 3
+    f = reshape(f, size(f,1), size(f,2), 1);
+end
 ekmanPump = curlTau ./ (rho_w .* f);
 % Avoid equatorial singularity
 ekmanPump(abs(f) < 1e-10) = NaN;

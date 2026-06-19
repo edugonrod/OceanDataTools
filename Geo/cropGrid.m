@@ -1,114 +1,116 @@
-function [trmat, trlon, trlat] = cropGrid(array, xvector, yvector, xpoints, ypoints, layers)
-%CROPGRID Crop 1D, 2D or 3D gridded data using coordinate limits.
+function [B,vectors] = cropGrid(A,vectors,selectors)
+%CROPGRID Crop N-D array using coordinate limits and index selectors
 %
-%   [Z, X] = cropGrid(A, Xvec, Xlims)
-%   [Z, X, Y] = cropGrid(A, Xvec, Yvec, Xlims, Ylims)
-%   [Z, X, Y] = cropGrid(..., layers)
+% Syntax
+%   B = cropGrid(A,vectors,selectors)
+%   [B,vectors] = cropGrid(A,vectors,selectors)
 %
-% Extracts a spatial subset of a vector, matrix, or 3-D array using
-% coordinate limits rather than indices.
+% Description
+%   cropGrid crops an N-dimensional array using coordinate limits for
+%   dimensions 1-2 and index selectors for dimensions 3+.
 %
-% INPUT
-%   array
-%       Data array. Supported formats:
-%           vector (Nx)
-%           matrix (Ny,Nx)
-%           array  (Ny,Nx,Nz)
+% Inputs
+%   A
+%       N-dimensional array.
 %
-%   xvector
-%       X-coordinate vector (length Nx). Typically longitude or time.
+%   vectors
+%       Cell array containing coordinate vectors for each dimension.
+%       Missing dimensions are preserved.
 %
-%   yvector
-%       Y-coordinate vector (length Ny). Typically latitude.
-%       Not required for 1-D inputs.
+%   selectors
+%       Cell array defining the crop for each dimension:
 %
-%   xpoints
-%       Two-element vector specifying X limits:
+%       Dimensions 1-2
+%           [min max] coordinate limits
 %
-%           [xmin xmax]
+%       Dimensions 3+
+%           Index positions or ranges
 %
-%   ypoints
-%       Two-element vector specifying Y limits:
+%       [] preserves the full dimension.
 %
-%           [ymin ymax]
+% Outputs
+%   B
+%       Cropped array.
 %
-%   layers
-%       Optional indices of the third dimension when ARRAY is 3-D.
+%   vectors
+%       Cropped coordinate vectors.
 %
-% OUTPUT
-%   trmat
-%       Cropped data array.
+% Examples
 %
-%   trlon
-%       Cropped X coordinate vector.
+%   % 2D crop using lat/lon limits
+%   [A2,vectors] = cropGrid(A,{latvec,lonvec},{latlims,lonlims})
 %
-%   trlat
-%       Cropped Y coordinate vector.
+%   % 3D crop keeping first 10 layers
+%   [A3,vectors] = cropGrid(A,{latvec,lonvec,depth},{latlims,lonlims,1:10})
 %
-% NOTES
-%   - Xvector and Xpoints must use the same longitude convention
-%     (either [-180 180] or [0 360]).
-%   - Extraction uses nearest-neighbor indexing.
-%   - The function supports vectors, matrices and 3-D arrays.
+%   % 4D crop preserving depth and selecting time indices
+%   [A4,vectors] = cropGrid(A,{latvec,lonvec,depth,timevec},...
+%       {latlims,lonlims,[],100:200})
 %
-% EXAMPLE
-%   [Z,lon,lat] = cropGrid(sst, lonvec, latvec, [-120 -100], [20 35]);
-%
-% SEE ALSO
-%   SUB2IND, DSEARCHN
-%
-% EGR
+%   % Preserve remaining dimensions automatically
+%   [A2,vectors] = cropGrid(A,{latvec,lonvec},{latlims,lonlims})
+%   EGR 202605 + IA
 
-nd = ndims(array);
+narginchk(3,3)
+nd = ndims(A);
+nv = numel(vectors);
+nl = numel(selectors);
 
-% --- 1D CASE -----------------------------------------------------------
-if nargin == 3
-    xpoints = yvector;
-    yvector = [];
-    ypoints = [];
+if nv>nd
+    error('Too many vectors.')
 end
 
-if nargin == 3 && nd == 2 && any(size(array) == 1)
-    if isempty(xpoints)
-        xpoints = minmax(xvector);
+if nl>nd
+    error('Too many selectors.')
+end
+
+vectors0 = vectors;
+vectors(end+1:nd) = {[]};
+selectors(end+1:nd) = {[]};
+idx = cell(1,nd);
+for d = 1:nd
+    if isempty(vectors{d})
+        idx{d} = 1:size(A,d);
+        continue
     end
 
-    ix = sort(dsearchn(xvector(:), xpoints(:)));
-    trlon = xvector(ix(1):ix(end));
-    trmat = array(ix(1):ix(end));
-    trmat = trmat(:);
-    trlat = [];
+    if isempty(selectors{d})
+        idx{d} = 1:numel(vectors{d});
+        continue
+    end
 
-    return
-end
+    vec = vectors{d};
+    lim = selectors{d};
+    if isdatetime(vec)
+        vec = datenum(vec);
+    end
 
-% --- DEFAULTS FOR 2D / 3D ----------------------------------------------
-if nargin < 6 || isempty(layers)
-    if nd == 3
-        layers = 1:size(array,3);
+    if isduration(vec)
+        vec = seconds(vec);
+    end
+
+    if isdatetime(lim)
+        lim = datenum(lim);
+    end
+
+    if isduration(lim)
+        lim = seconds(lim);
+    end
+
+    if d<=2
+        ix = sort(dsearchn(vec(:),lim(:)));
+        idx{d} = ix(1):ix(end);
     else
-        layers = [];
+        idx{d} = lim;
     end
 end
 
-if isempty(xpoints)
-    xpoints = minmax(xvector);
+B = A(idx{:});
+vectors = vectors0;
+for d = 1:nv
+    if isempty(vectors{d})
+        continue
+    end
+    vectors{d} = vectors{d}(idx{d});
 end
 
-if isempty(ypoints)
-    ypoints = minmax(yvector);
-end
-
-% --- INDEXING ----------------------------------------------------------
-ix = sort(dsearchn(xvector(:), xpoints(:)));
-iy = sort(dsearchn(yvector(:), ypoints(:)));
-
-trlon = xvector(ix(1):ix(end));
-trlat = yvector(iy(1):iy(end));
-
-if nd == 2
-    trmat = array(iy(1):iy(end), ix(1):ix(end));
-else
-    trmat = array(iy(1):iy(end), ix(1):ix(end), layers);
-    trmat = squeeze(trmat);
-end
