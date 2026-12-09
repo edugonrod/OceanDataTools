@@ -1,208 +1,82 @@
-function [vals, ixlin] = extractValues(A, vectors, points, mode, stat)
-% extractValues Extract values or regional statistics from arrays.
+function [vals,ixlin] = extractValues(A,vectors,points,opts)
+%EXTRACTVALUES Extract values from gridded data at specified coordinates
 %
-%   [vals, ixlin] = extractValues(A, vectors, points)
+%   vals = extractValues(A,vectors,points)
 %
-%   [vals, ixlin] = extractValues(A, vectors, points,...
-%       mode, stat)
+%   vals = extractValues(A,vectors,points,Name=Value)
 %
-%   Extracts values or computes regional statistics from
-%   1-D, 2-D, 3-D, or 4-D arrays using real-world coordinates
-%   instead of explicit indices.
+%   [vals,ixlin] = extractValues(...)
 %
-%   Coordinates are supplied through cell arrays defining
-%   dimension vectors and query locations:
+%   Extracts values from gridded data using nearest-neighbor selection or
+%   computes statistics over polygon regions.
 %
-%       vectors = {dim1vec, dim2vec, dim3vec, dim4vec}
-%       points  = {dim1pts, dim2pts, dim3pts, dim4pts}
+%   INPUTS
 %
-%   Dimensions must follow the actual organization of A.
-%
-%   Examples:
-%
-%       2-D:
-%       A(lat,lon)
-%
-%       3-D:
-%       A(lat,lon,depth)
-%
-%       4-D:
-%       A(lat,lon,depth,time)
-%
-% INPUTS
 %   A
-%       Input array. Can be 1-D, 2-D, 3-D, or 4-D.
+%       Numeric data array.
 %
 %   vectors
-%       Cell array containing coordinate vectors associated
-%       with each array dimension:
-%
-%           {dim1vec, dim2vec, dim3vec, dim4vec}
-%
-%       Examples:
-%
-%           {latvec, lonvec}
-%           {latvec, lonvec, depth}
-%           {latvec, lonvec, depth, timevec}
-%
-%       Datetime and duration vectors are supported.
+%       Cell array containing coordinate vectors.
 %
 %   points
-%       Cell array containing query coordinates:
+%       Cell array containing query coordinates.
+%       Empty values [] select all values along a dimension.
 %
-%           {dim1pts, dim2pts, dim3pts, dim4pts}
-%
-%       Empty values [] indicate all elements along that
-%       dimension.
-%
-%       Dimensions 1 and 2 are treated as paired coordinates
-%       and must have equal length.
-%
-%       Examples:
-%
-%           % Single point
-%           {24.5, -110.3}
-%
-%           % Multiple paired stations
-%           {latq, lonq}
-%
-%           % Specific depths
-%           {[], [], [10 50 100]}
-%
-%           % Single time
-%           {[], [], [], datetime(2024,1,1)}
+%   OPTIONS
 %
 %   mode
-%       Extraction mode:
-%
-%           'points'
-%               Extract nearest-neighbor point values
-%               (default).
-%
-%           'polygon'
-%               Compute regional statistics inside one or
-%               more polygons separated by NaNs.
-%
-%           'all'
-%               Compute statistics over the full spatial
-%               domain.
-%
-%               Equivalent to applying a single polygon
-%               covering the entire domain.
+%       "points" (default): nearest-neighbor extraction.
+%       "polygon" or "polygons": statistics inside NaN-separated polygons.
+%       "all": statistics over the complete domain.
 %
 %   stat
-%       Statistic to compute
+%       Statistic for polygon and all modes:
+%       "mean" (default), "min", "max", "std", "median", "sum".
 %
-%           'mean'    (default)
-%           'min'
-%           'max'
-%           'std'
-%           'median'
-%           'sum'
+%   OUTPUTS
 %
-%       Ignored when MODE = 'points'.
-%
-% OUTPUTS
 %   vals
 %       Extracted values or computed statistics.
 %
-%       Output size depends on MODE and selected
-%       dimensions.
-%
-%       Examples:
-%
-%           'points'
-%
-%               nPoints × depth × time
-%
-%           'polygon'
-%
-%               nPolygons × depth × time
-%
-%           'all'
-%
-%               1 × depth × time
-%
-%           Spatial slice
-%
-%               lat × lon
-%
 %   ixlin
-%       Linear indices used during extraction.
+%       Linear indices corresponding to extracted data locations.
+%       Useful for advanced indexing and repeated extraction.
 %
-%           'points'
-%               Vector or array of linear indices.
+%   NOTES
 %
-%           'polygon'
-%               Cell array containing polygon pixel
-%               indices.
+%   Output dimensions are simplified by removing singleton dimensions.
 %
-%           'all'
-%               Cell array containing indices of the
-%               full spatial domain.
+%   Datetime and duration coordinates are supported.
+%   Polygon extraction requires POLYGONSTOMASK.
 %
-% NOTES
-%   • Extraction uses nearest-neighbor selection
-%     (no interpolation).
+%   EXAMPLES
 %
-%   • Dimensions 1 and 2 are treated as paired
-%     coordinates.
+%   vals = extractValues(A,{latvec,lonvec},{latq,lonq});
 %
-%   • Multiple polygons are supported and must
-%     be separated by NaN values.
+%   vals = extractValues(A,{latvec,lonvec},{polylat,polylon},mode="polygon");
 %
-%   • Empty coordinates [] select all values
-%     along a dimension.
+%   SEE ALSO
 %
-%   • Datetime and duration vectors are supported.
-%
-%   • Requires SUB2IND4D and POLYGONSTOMASK.
-%
-% EXAMPLES
-%   % Point extraction from a 2-D field
-%   vals = extractValues(sst,...
-%       {latvec, lonvec},...
-%       {24.5, -110.3});
-%
-%   % Multiple stations from a 4-D field
-%   vals = extractValues(chl,...
-%       {latvec, lonvec, depth, timevec},...
-%       {latq, lonq, [10 50 100], []});
-%
-%   % Polygon statistics
-%   vals = extractValues(chl,...
-%       {latvec, lonvec, depth, timevec},...
-%       {polylat, polylon, 1:3, []},...
-%       'polygon');
-%
-%   % Statistics over the full domain
-%   vals = extractValues(chl,...
-%       {latvec, lonvec, depth, timevec},...
-%       {[], [], 1:3, []},...
-%       'all');
-%
-%   % Single spatial slice
-%   vals = extractValues(chl,...
-%       {latvec, lonvec, depth, timevec},...
-%       {[], [], 1, timevec(1)});
-%
-% SEE ALSO
-%   DSEARCHN, POLYGONSTOMASK, SUB2IND4D
-%
-% EGR 20160603 | unified & extended 2026
+%   DSEARCHN
+%   POLYGONSTOMASK
+%   SUB2IND4D
+%   EGR + IA help
 
-narginchk(3,5)
-
-if nargin < 4 || isempty(mode)
-    mode = 'points';
+arguments
+    A
+    vectors
+    points = []
+    opts.mode (1,1) string {mustBeMember(opts.mode,["points","polygon","polygons","poly","polys","all"])} = "points"
+    opts.stat (1,1) string {mustBeMember(opts.stat,["mean","min","max","std","median","sum"])} = "mean"
 end
 
-if nargin < 5 || isempty(stat)
-    stat = 'mean';
+% Convert points structure to cell
+if isstruct(points)
+    points = {points.lats,points.lons,points.times,points.depths};
 end
 
-mode = lower(mode);
-stat = lower(stat);
+mode = lower(opts.mode);
+stat = lower(opts.stat);
 nd = ndims(A);
 
 if numel(vectors) > nd
@@ -238,7 +112,7 @@ for d = 1:nd
 end
 
 switch mode
-    case 'points'
+    case "points"
         idx = cell(1,nd);
         if nd >= 2
             if isempty(points{1}) ~= isempty(points{2})
@@ -250,6 +124,11 @@ switch mode
             else
                 p1 = points{1};
                 p2 = points{2};
+                if isscalar(p1) && numel(p2)>1
+                    p1 = repmat(p1,size(p2));
+                elseif isscalar(p2) && numel(p1)>1
+                    p2 = repmat(p2,size(p1));
+                end
                 if numel(p1) ~= numel(p2)
                     error('Dimensions 1 and 2 must have the same length.')
                 end
@@ -257,7 +136,6 @@ switch mode
                 idx{2} = dsearchn(vectors{2}(:),p2(:));
             end
         else
-
             if isempty(points{1})
                 idx{1} = 1:numel(vectors{1});
             else
@@ -267,13 +145,18 @@ switch mode
         end
 
         for d = 3:nd
-            if isempty(vectors{d})
-                idx{d} = 1:size(A,d);
-            elseif isempty(points{d})
-                idx{d} = 1:numel(vectors{d});
+            if isempty(points{d})
+                if isempty(vectors{d})
+                    idx{d} = 1:size(A,d);
+                else
+                    idx{d} = 1:numel(vectors{d});
+                end
             else
                 p = points{d};
-                idx{d} = dsearchn(vectors{d}(:), p(:));
+                if isempty(vectors{d})
+                    error('Coordinate vector for dimension %d is required when query coordinates are provided.',d)
+                end
+                idx{d} = dsearchn(vectors{d}(:),p(:));
             end
         end
         ixlin = sub2ind4D(size(A),idx{:});
@@ -282,9 +165,9 @@ switch mode
             ixlin = [];
             return
         end
-        vals = reshape(A(ixlin),size(ixlin));
-    case {'polygon','polygons', 'all'}
-        if strcmp(mode,'all')
+        vals = reshape(A(ixlin),numel(idx{1}),[]);
+    case {"polygon","polygons", "poly", "polys", "all"}
+        if strcmp(mode,"all")
             mask3D = true(size(A,1),size(A,2));
             npoly = 1;
         else
@@ -293,7 +176,7 @@ switch mode
             if isempty(p1) || isempty(p2)
                 error('Polygon coordinates must be provided.')
             end
-            [~, mask3D] = polygonsToMask(p2, p1, vectors{2}, vectors{1}, 0, 'zeros', 'split');
+            [~, mask3D] = polygonsToMask({vectors{1}, vectors{2}}, {p1, p2}, maskmode = "split");
             npoly = size(mask3D,3);
         end
         idx3 = [];
@@ -310,7 +193,7 @@ switch mode
 
         ixlin = cell(npoly,1);
         for k = 1:npoly
-            if strcmp(mode,'all')
+            if mode == "all"
                 ixlin{k} = find(mask3D);
             else
                 ixlin{k} = find(mask3D(:,:,k));
@@ -320,25 +203,22 @@ switch mode
             V = A(ix);
             switch stat
                 case 'mean'
-                    tmp = squeeze(mean(V,1,'omitnan'));
+                    tmp = (mean(V,1,'omitnan'));
                 case 'min'
-                    tmp = squeeze(min(V,[],1));
+                    tmp = (min(V,[],1));
                 case 'max'
-                    tmp = squeeze(max(V,[],1));
+                    tmp = (max(V,[],1));
                 case 'std'
-                    tmp = squeeze(std(V,0,1,'omitnan'));
+                    tmp = (std(V,0,1,'omitnan'));
                 case 'median'
-                    tmp = squeeze(median(V,1,'omitnan'));
+                    tmp = (median(V,1,'omitnan'));
                 case 'sum'
-                    tmp = squeeze(sum(V,1,'omitnan'));
+                    tmp = (sum(V,1,'omitnan'));
             end
 
             if k == 1
-                vals = nan([npoly, size(tmp)]);
+                vals = nan(npoly,numel(tmp));
             end
-            vals(k,:,:) = tmp;
+            vals(k,:) = reshape(tmp,1,[]);
         end
-    otherwise
-        error('Invalid mode.')
 end
-vals = squeeze(vals);

@@ -142,6 +142,9 @@ function [climat, anomaly, stats] = getClimatology(data, timevec, climatology, v
 %
 % Based on EGR climatology routines, optimized with AI, 20260306
 
+if ~isdatetime(timevec) || ~isvector(timevec)
+    error('Second input (timevec) must be a datetime vector.')
+end
 
 % DETECCIÓN DE OUTPUTS SOLICITADOS
 compute_anom = (nargout > 1);  % anomaly es 2do output
@@ -184,17 +187,19 @@ else
     was_vector = false;
 end
 
-if original_size(end) == n_time
-    spatial_size = original_size(1:end-1);
-    n_spatial = prod(spatial_size);
-    data_2d = reshape(data, n_spatial, n_time);
+if original_ndims >= 3
+    timeDim = 3;
+elseif original_size(end) == n_time
+    timeDim = original_ndims;
 elseif original_size(1) == n_time
-    spatial_size = original_size(2:end);
-    n_spatial = prod(spatial_size);
-    data_2d = reshape(data, n_time, n_spatial)';
+    timeDim = 1;
 else
     error('No se encontró dimensión temporal compatible');
 end
+perm = [setdiff(1:original_ndims,timeDim,'stable'),timeDim];
+spatial_size = original_size(perm(1:end-1));
+n_spatial = prod(spatial_size);
+data_2d = reshape(permute(data,perm),n_spatial,n_time);
 
 % CÁLCULO DE GRUPOS CLIMATOLÓGICOS (ORDEN CRONOLÓGICO)
 switch lower(climatology)
@@ -297,16 +302,14 @@ for C = 1:nunits
                         max_2d(valid_idx, C) = max(valid_data, [], 2, 'omitnan');
                     end
                 case 'median'
-                    for i = 1:sum(valid_idx)
-                        idx_linear = find(valid_idx, i, 'first');
-                        row_data = valid_data(i, valid_mask_sub(i, :));
-                        if ~isempty(row_data)
-                            climat_2d(idx_linear, C) = median(row_data, 'omitnan');
-                        end
+                    valid_rows = find(valid_idx);
+                    for i = 1:numel(valid_rows)
+                        row_data = valid_data(i,valid_mask_sub(i,:));
+                        climat_2d(valid_rows(i),C) = median(row_data);
                     end
                 case 'std'
                     climat_2d(valid_idx, C) = std(valid_data, 0, 2, 'omitnan');
-                    
+
                 case 'max'
                     climat_2d(valid_idx, C) = max(valid_data, [], 2, 'omitnan');
                     
@@ -332,27 +335,31 @@ else
 end
 
 % ORGANIZAR SALIDAS
-% 1. CLIMATOLOGÍA (siempre)
+% 1. CLIMATOLOGÍA
 if was_vector
     climat = climat_2d(:);
 elseif original_ndims <= 2
-    climat = climat_2d';
+    if timeDim == 1
+        climat = climat_2d';
+    else
+        climat = climat_2d;
+    end
 else
-    climat = reshape(climat_2d, [spatial_size nunits]);
+    climat = ipermute(reshape(climat_2d,[spatial_size nunits]),perm);
 end
 
-% 2. ANOMALÍAS (solo si se calcularon)
+% 2. ANOMALÍAS
 if compute_anom
     if was_vector
         anomaly = anomaly_2d(:);
     elseif original_ndims <= 2
-        if original_size(1) == n_time
+        if timeDim == 1
             anomaly = anomaly_2d';
         else
             anomaly = anomaly_2d;
         end
     else
-        anomaly = reshape(anomaly_2d, original_size);
+        anomaly = ipermute(reshape(anomaly_2d,[spatial_size n_time]),perm);
     end
 else
     anomaly = [];

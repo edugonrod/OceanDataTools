@@ -19,7 +19,4 @@ function p = isentire(x)
 %   CICESE La Paz
 %   egonzale@cicese.mx
 
-p = ~(rem(x,1));
-
-
-
+p = isfinite(x) & (x == fix(x));

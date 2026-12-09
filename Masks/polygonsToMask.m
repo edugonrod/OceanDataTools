@@ -1,139 +1,78 @@
-function [mask,in] = polygonsToMask(polygons,coords,reducetol,masktype,maskmode)
+function [mask,in] = polygonsToMask(vectors, polygons,options)
 %POLYGONSTOMASK Create grid mask from geographic polygons
 %
-%   mask = polygonsToMask(polygons, coords)
+%   mask = polygonsToMask(vectors,polygons)
 %
-%   mask = polygonsToMask(polygons, coords, ...
-%       reducetol, masktype, maskmode)
+%   mask = polygonsToMask(vectors,polygons,Name=Value)
 %
-%   [mask, in] = polygonsToMask(...)
+%   [mask,in] = polygonsToMask(...)
 %
 %   Creates a spatial mask from one or more geographic polygons on a
-%   regular grid.
+%   regular latitude-longitude grid.
 %
-%   Polygon coordinates and grid coordinates are provided as cell arrays
-%   following the same dimension order used throughout ODT:
+%   INPUTS
 %
-%       {lat, lon}
-%
-%   Multiple polygons must be separated by NaN values.
-%
-%   When MASKMODE = 'split', each NaN-separated polygon is stored
-%   independently, which is useful for regional statistics or
-%   polygon-based extraction.
-%
-% INPUTS
+%   vectors
+%       Cell array {latvec,lonvec} defining the grid. The dimension order
+%       follows the ODT convention: A(lat,lon).
 %
 %   polygons
-%       Polygon coordinates:
-%
-%           {latpoly, lonpoly}
-%
+%       Cell array {latpoly,lonpoly} containing polygon coordinates.
 %       Multiple polygons must be separated by NaN values.
 %
-%   coords
-%       Grid coordinate vectors:
-%
-%           {latvec, lonvec}
-%
-%       Coordinates follow the same order as matrix dimensions:
-%
-%           A(lat, lon)
+%   NAME-VALUE ARGUMENTS
 %
 %   reducetol
-%       Optional tolerance for polygon simplification using REDUCEM.
-%
-%       Default:
-%
-%           0
+%       Tolerance for polygon simplification using REDUCEM.
+%       Default: 0
 %
 %   masktype
-%       Optional string controlling mask values:
+%       Controls the values inside and outside the polygons:
 %
-%           'zeros' (default)
-%               inside  = 0
-%               outside = NaN
+%       "zeros" (default)
+%           inside = 0, outside = NaN
 %
-%           'nans'
-%               inside  = NaN
-%               outside = 0
+%       "nans"
+%           inside = NaN, outside = 0
 %
 %   maskmode
-%       Optional string controlling polygon behavior:
+%       Controls how multiple polygons are returned:
 %
-%           'merged' (default)
-%               all polygons combined into a single mask
+%       "merged" (default)
+%           All polygons are combined into one 2-D mask.
 %
-%           'split'
-%               one independent mask per polygon
+%       "split"
+%           One 2-D mask is returned for each polygon in a 3-D array.
 %
-% OUTPUTS
+%       "groups"
+%           A 2-D array containing the polygon index at each grid point.
+%           Zero indicates points outside all polygons. Particularly useful
+%           for computing statistics independently for each polygon.
+%           For overlapping polygons, the first polygon takes precedence.
+%
+%   OUTPUTS
 %
 %   mask
-%       Numeric mask with configurable values inside polygons.
-%       Size depends on MASKMODE:
-%
-%           'merged'
-%               size(mask) = [length(latvec), length(lonvec)]
-%
-%           'split'
-%               size(mask) = [length(latvec), length(lonvec), npolygons]
+%       Numeric mask with the same spatial dimensions as the grid.
+%       In "split" mode, the third dimension corresponds to polygons.
 %
 %   in
-%       Logical mask indicating points located inside polygon regions.
-%       Size depends on MASKMODE:
+%       Logical mask identifying grid points inside the polygons.
+%       Dimensions follow MASKMODE.
 %
-%           'merged'
-%               size(in) = [length(latvec), length(lonvec)]
-%               All polygons are merged into a single mask.
+%   NOTES
 %
-%           'split'
-%               size(in) = [length(latvec), length(lonvec), npolygons]
-%               Each polygon is stored independently:
-%                   in(:,:,k)
-%               corresponds to polygon k.
+%   Polygon coordinates are mapped to continuous grid indices before
+%   rasterization with POLY2MASK.
 %
-% DESCRIPTION
+%   With MASKMODE="split", individual masks can be combined into the
+%   equivalent merged mask using:
 %
-%   The function converts one or more geographic polygons into a mask
-%   defined on a regular latitude-longitude grid.
+%       min(maskp,[],3,"omitnan")
 %
-%   Polygon coordinates are first mapped to the nearest grid cells and
-%   converted into raster masks using POLY2MASK.
+%   for MASKTYPE="zeros", or MAX instead of MIN for MASKTYPE="nans".
 %
-%   Multiple polygons can be merged into a single mask or stored
-%   independently using MASKMODE = 'split'.
-%
-% EXAMPLES
-%
-%   % Single merged mask
-%   [mask, in] = polygonsToMask({latpoly, lonpoly}, {latvec, lonvec});
-%
-%   % Apply mask to a map
-%   sstmasked = sst + mask;
-%
-%   % Extract values inside region
-%   vals = sst(in);
-%
-%   % Independent masks for multiple polygons
-%   [mask, in] = polygonsToMask({latpoly, lonpoly}, {latvec, lonvec}, 0, 'zeros', 'split');
-%
-%   imagesc(sum(in,3))
-%
-% NOTES
-%
-%   Coordinates must follow the ODT convention:
-%
-%       {latvec, lonvec}
-%   corresponding to:
-%       A(lat, lon)
-%
-%   Polygons must be provided as:
-%       {latpoly, lonpoly}
-%
-%   Individual polygons must be separated by NaN values.
-%
-% SEE ALSO
+%   SEE ALSO
 %
 %   POLY2MASK
 %   REDUCEM
@@ -141,54 +80,36 @@ function [mask,in] = polygonsToMask(polygons,coords,reducetol,masktype,maskmode)
 %
 % EGR 202601 with IA assistance
 
-if numel(polygons) ~= 2
-    error('polygons must be {latpoly, lonpoly}.')
-end
-
-if numel(coords) ~= 2
-    error('coords must be {latvec, lonvec}.')
-end
-
-if nargin < 3
-    reducetol = 0;
-end
-
-if nargin < 4
-    masktype = 'zeros';
-end
-masktype = lower(masktype);
-
-if ~ismember(masktype,{'zeros','zero','z','nans','nan','n'})
-    error('Invalid masktype.')
-end
-
-if nargin < 5
-    maskmode = 'merged';
-end
-maskmode = lower(maskmode);
-
-if ~ismember(maskmode,{'merged','split'})
-    error('maskmode must be ''merged'' or ''split''.')
+arguments
+    vectors (1,2) cell
+    polygons (1,2) cell
+    options.reducetol (1,1) double = 0
+    options.masktype (1,1) string {mustBeMember(options.masktype,["zeros","nans"])} = "zeros"
+    options.maskmode (1,1) string {mustBeMember(options.maskmode,["merged","split","groups"])} = "merged"
 end
 
 latpoly = polygons{1};
 lonpoly = polygons{2};
-latvec = coords{1};
-lonvec = coords{2};
+latvec = vectors{1};
+lonvec = vectors{2};
 
 rows = numel(latvec);
 cols = numel(lonvec);
 
-if reducetol > 0
-    [latpoly, lonpoly] = reducem(latpoly(:), lonpoly(:), reducetol);
+if options.reducetol > 0
+    [latpoly,lonpoly] = reducem(latpoly(:),lonpoly(:),options.reducetol);
 end
 
 [xsplit, ysplit] = polysplit(lonpoly, latpoly);
 npolys = numel(xsplit);
-if strcmpi(maskmode,'split')
-    in = false(rows, cols, npolys);
+
+if options.maskmode == "split"
+    in = false(rows,cols,npolys);
+elseif options.maskmode == "groups"
+    in = false(rows,cols);
+    mask = zeros(rows,cols);
 else
-    in = false(rows, cols);
+    in = false(rows,cols);
 end
 
 for i = 1:npolys
@@ -201,27 +122,35 @@ for i = 1:npolys
     if isempty(ir) || isempty(ic)
         continue
     end
-
-    [~, icp] = min(abs(lonvec(ic) - xp(:)'), [], 1);
-    [~, irp] = min(abs(latvec(ir) - yp(:)'), [], 1);
+    icp = interp1(lonvec,1:numel(lonvec),xp,'linear','extrap');
+    irp = interp1(latvec,1:numel(latvec),yp,'linear','extrap');
+    icp = icp-ic(1)+1;
+    irp = irp-ir(1)+1;
     if numel(ic) < 2 || numel(ir) < 2
         continue
     end
-    localmask = poly2mask(icp, irp, numel(ir), numel(ic));
-    if strcmpi(maskmode,'split')
-        tmp = false(rows, cols);
-        tmp(ir, ic) = localmask;
+    localmask = poly2mask(icp,irp,numel(ir),numel(ic));
+    if options.maskmode == "split"
+        tmp = false(rows,cols);
+        tmp(ir,ic) = localmask;
         in(:,:,i) = tmp;
+    elseif options.maskmode == "groups"
+        tmp = mask(ir,ic);
+        tmp(localmask & tmp == 0) = i;
+        mask(ir,ic) = tmp;
+        in(ir,ic) = in(ir,ic) | localmask;
     else
-        in(ir, ic) = in(ir, ic) | localmask;
+        in(ir,ic) = in(ir,ic) | localmask;
     end
 end
 
-switch masktype
-    case {'zeros', 'zero', 'z'}
-        mask = zeros(size(in));
-        mask(~in) = nan;
-    case {'nans', 'nan', 'n'}
-        mask = nan(size(in));
-        mask(~in) = 0;
+if options.maskmode ~= "groups"
+    switch options.masktype
+        case "zeros"
+            mask = zeros(size(in));
+            mask(~in) = nan;
+        case "nans"
+            mask = nan(size(in));
+            mask(~in) = 0;
+    end
 end

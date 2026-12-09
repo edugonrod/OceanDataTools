@@ -47,7 +47,7 @@ function [dist, cumdist, bearing] = geoDistance(lat, lon, mode, units)
 %       Returns segment distance, cumulative distance, and bearing.
 %       Useful for transects and ship tracks.
 %
-%   'matrix'
+%   'pairwise' or 'matrix'
 %       Computes the full pairwise distance matrix.
 %
 %   The longitude difference is internally normalized to avoid dateline
@@ -64,15 +64,16 @@ function [dist, cumdist, bearing] = geoDistance(lat, lon, mode, units)
 %   % Distance and bearing along a transect
 %   [d, cd, az] = geoDistance(lat, lon, 'alongtrack');
 %
-%   % Distance matrix
-%   D = geoDistance(lat, lon, 'matrix');
+%   % Distance pairwise
+%   D = geoDistance(lat, lon, 'pairwise');
 %
 %   % Distances in nautical miles
 %   d = geoDistance(lat, lon, 'track', 'nm');
 %
 % NOTES
-%   Earth radius used:
-%       6371 km
+%
+%   Earth model used:
+%       WGS84 ellipsoid1
 %
 %   Longitude differences are normalized to [-π, π] to correctly handle
 %   dateline crossings.
@@ -88,14 +89,14 @@ end
 if nargin < 4 || isempty(units)
     units = 'km';
 end
-% Earth radius according to units
+% WGS84 ellipsoid
 switch lower(units)
     case 'km'
-        R = 6371;
+        scale = 1e-3;
     case 'm'
-        R = 6371000;
+        scale = 1;
     case 'nm'
-        R = 3440.065;
+        scale = 1 / 1852;
     otherwise
         error('Units must be ''km'', ''m'', or ''nm''.')
 end
@@ -110,47 +111,112 @@ lat = deg2rad(lat);
 lon = deg2rad(lon);
 switch lower(mode)
     case {'track','alongtrack'}
-        lat1 = lat(1:end-1);
-        lat2 = lat(2:end);
-        lon1 = lon(1:end-1);
-        lon2 = lon(2:end);
-        dlat = lat2 - lat1;
-        % safe longitude difference (dateline-safe)
-        dlon = lon2 - lon1;
-        dlon = mod(dlon + pi, 2*pi) - pi;
-        % haversine
-        a = sin(dlat/2).^2 + cos(lat1).*cos(lat2).*sin(dlon/2).^2;
-        c = 2 .* atan2(sqrt(a), sqrt(1-a));
-        dist = R * c;
+        dist = NaN(size(lat));
+        valid = ~isnan(lat) & ~isnan(lon);
+        ind = find(valid);
+        bearing = NaN(size(lat));
+        if ~isempty(ind)
+            breaks = [1; find(diff(ind) > 1) + 1; numel(ind) + 1];
+            for k = 1:numel(breaks)-1
+                ii = ind(breaks(k):breaks(k+1)-1);
+                if numel(ii) > 1
+                    [d,b] = vincentyInverse(lat(ii(1:end-1)),lon(ii(1:end-1)),lat(ii(2:end)),lon(ii(2:end)));
+                    dist(ii(1)) = 0;
+                    dist(ii(2:end)) = d * scale;
+                    if strcmpi(mode,'alongtrack')
+                        bearing(ii(2:end)) = b;
+                    end
+                else
+                    dist(ii) = 0;
+                end
+            end
+        end
         if nargout >= 2
-            cumdist = [0; cumsum(dist)];
+            cumdist = dist;
+            for k = 1:numel(breaks)-1
+                ii = ind(breaks(k):breaks(k+1)-1);
+                if numel(ii) > 1
+                    cumdist(ii) = [0; cumsum(dist(ii(2:end)))];
+                end
+            end
         else
             cumdist = [];
         end
-        if strcmpi(mode,'alongtrack')
-            % bearing calculation
-            y = sin(dlon).*cos(lat2);
-            x = cos(lat1).*sin(lat2) - sin(lat1).*cos(lat2).*cos(dlon);
-            bearing = mod(rad2deg(atan2(y,x)),360);
-        else
+        if ~strcmpi(mode,'alongtrack')
             bearing = [];
         end
-    case 'matrix'
+    case {'matrix', 'pairwise'}
         n = numel(lat);
-        dist = zeros(n);
-        for i = 1:n
-            lat1 = lat(i);
-            lon1 = lon(i);
-            dlat = lat - lat1;
-            dlon = lon - lon1;
-            dlon = mod(dlon + pi, 2*pi) - pi;
-            a = sin(dlat/2).^2 + cos(lat1).*cos(lat).*sin(dlon/2).^2;
-            c = 2 .* atan2(sqrt(a), sqrt(1-a));
-            dist(i,:) = R * c;
+        dist = NaN(n);
+        valid = ~isnan(lat) & ~isnan(lon);
+        ind = find(valid);
+        for i = 1:numel(ind)
+            ii = ind(i);
+            lat1 = lat(ii) * ones(size(ind));
+            lon1 = lon(ii) * ones(size(ind));
+            d = vincentyInverse(lat1,lon1,lat(ind),lon(ind));
+            dist(ii,ind) = d(:)' * scale;
         end
         cumdist = [];
-        bearing = [];
-        % -------------------------------------------------------------
+    bearing = [];
     otherwise
         error('Mode must be ''track'', ''alongtrack'', or ''matrix''.')
+end
+end
+
+function [dist,bearing] = vincentyInverse(lat1,lon1,lat2,lon2)
+% Vincenty inverse solution on the WGS84 ellipsoid
+a = 6378137;
+f = 1 / 298.257223563;
+b = a * (1 - f);
+U1 = atan((1-f) .* tan(lat1));
+U2 = atan((1-f) .* tan(lat2));
+sinU1 = sin(U1);
+cosU1 = cos(U1);
+sinU2 = sin(U2);
+cosU2 = cos(U2);
+L = mod(lon2-lon1+pi,2*pi)-pi;
+Lambda = L;
+for k = 1:100
+    sinLambda = sin(Lambda);
+    cosLambda = cos(Lambda);
+    sinSigma = sqrt((cosU2.*sinLambda).^2 + (cosU1.*sinU2-sinU1.*cosU2.*cosLambda).^2);
+    cosSigma = sinU1.*sinU2 + cosU1.*cosU2.*cosLambda;
+    sigma = atan2(sinSigma,cosSigma);
+    sinAlpha = cosU1.*cosU2.*sinLambda ./ sinSigma;
+    cos2Alpha = 1 - sinAlpha.^2;
+    cos2SigmaM = zeros(size(cos2Alpha));
+    ind = cos2Alpha ~= 0;
+    cos2SigmaM(ind) = cosSigma(ind) - 2*sinU1(ind).*sinU2(ind) ./ cos2Alpha(ind);
+    C = f/16 .* cos2Alpha .* (4 + f.*(4-3*cos2Alpha));
+
+    LambdaNew = L + (1-C).*f.*sinAlpha .* (sigma + C.*sinSigma .* ...
+        (cos2SigmaM + C.*cosSigma.*(-1+2*cos2SigmaM.^2)));
+    if all(abs(LambdaNew-Lambda) < 1e-12 | isnan(LambdaNew),'all')
+        Lambda = LambdaNew;
+        break
+    end
+    Lambda = LambdaNew;
+end
+sinLambda = sin(Lambda);
+cosLambda = cos(Lambda);
+sinSigma = sqrt((cosU2.*sinLambda).^2 + (cosU1.*sinU2-sinU1.*cosU2.*cosLambda).^2);
+cosSigma = sinU1.*sinU2 + cosU1.*cosU2.*cosLambda;
+sigma = atan2(sinSigma,cosSigma);
+sinAlpha = cosU1.*cosU2.*sinLambda ./ sinSigma;
+cos2Alpha = 1 - sinAlpha.^2;
+cos2SigmaM = zeros(size(cos2Alpha));
+ind = cos2Alpha ~= 0;
+cos2SigmaM(ind) = cosSigma(ind) - 2*sinU1(ind).*sinU2(ind) ./ cos2Alpha(ind);
+u2 = cos2Alpha .* (a^2-b^2) ./ b^2;
+A = 1 + u2/16384 .* (4096 + u2.*(-768 + u2.*(320-175*u2)));
+B = u2/1024 .* (256 + u2.*(-128 + u2.*(74-47*u2)));
+deltaSigma = B.*sinSigma .* (cos2SigmaM + B/4 .* (cosSigma.*(-1+2*cos2SigmaM.^2) - ...
+    B/6 .* cos2SigmaM.*(-3+4*sinSigma.^2) .* (-3+4*cos2SigmaM.^2)));
+dist = b .* A .* (sigma-deltaSigma);
+y = sinLambda .* cosU2;
+x = cosU1.*sinU2 - sinU1.*cosU2.*cosLambda;
+bearing = mod(rad2deg(atan2(y,x)),360);
+dist(isnan(dist)) = 0;
+bearing(isnan(bearing)) = 0;
 end

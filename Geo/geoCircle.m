@@ -1,9 +1,9 @@
-function [lon,lat] = geoCircle(center,radius,varargin)
+function [lat,lon] = geoCircle(center,radius,varargin)
 %GEOCIRCLE Generate coordinates of a geographic circle.
 %
 % Syntax
-%   [lon,lat] = geoCircle(center,radius)
-%   [lon,lat] = geoCircle(...,Name,Value)
+%   [lat,lon] = geoCircle(center,radius)
+%   [lat,lon] = geoCircle(...,Name,Value)
 %
 % Description
 %   geoCircle generates longitude and latitude coordinates of a circle
@@ -43,11 +43,11 @@ function [lon,lat] = geoCircle(center,radius,varargin)
 %       the end to close the circle. Default: true.
 %
 % Outputs
-%   lon
-%       Longitude coordinates of the generated circle.
-%
 %   lat
 %       Latitude coordinates of the generated circle.
+%
+%   lon
+%       Longitude coordinates of the generated circle.
 %
 % Notes
 %   Longitudes are wrapped to the interval [-180,180]. If the circle

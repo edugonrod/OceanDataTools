@@ -1,64 +1,66 @@
-function in = inpolygons(polygons, coords)
-%INPOLYGONS Test points inside multiple NaN-separated polygons.
+function in = inpolygons(vectors,polygons)
+%INPOLYGONS Test points inside multiple NaN-separated polygons
 %
-%   in = inpolygons(polygons, coords)
+%   in = inpolygons(vectors,polygons)
 %
-% Evaluates whether points lie inside one or more polygons defined by
-% NaN-separated coordinate vectors.
+%   Tests whether grid points lie inside one or more geographic polygons.
+%   Multiple polygons must be separated by NaN values.
 %
-% INPUTS
-%   polygons   Polygon coordinates {latpoly, lonpoly}. Individual polygons
-%              must be separated by NaN values.
+%   INPUTS
 %
-%   coords     Query coordinates {lat, lon}. Coordinates may be vectors
-%              or matrices. Vector inputs are expanded using NGRID.
+%   vectors
+%       Cell array {lat,lon} containing query coordinates. Vector inputs
+%       are expanded to a 2-D grid following the ODT convention A(lat,lon).
 %
-% OUTPUT
-%   in         Logical array indicating points inside each polygon.
-%              in(:,:,k) corresponds to polygon k.
-%              Coordinates follow the ODT convention {lat, lon}.%
-% DESCRIPTION
-%   Applies MATLAB's INPOLYGON to each NaN-separated polygon and returns
-%   a logical mask for every polygon.
+%   polygons
+%       Cell array {latpoly,lonpoly} containing polygon coordinates.
+%       Multiple polygons must be separated by NaN values.
 %
-% NOTES
-%   • Polygons must be separated by NaN values.
-%   • Polygon orientation is corrected internally.
+%   OUTPUTS
 %
-% EXAMPLE
-%   in = inpolygons({latpoly, lonpoly}, {lat, lon});
+%   in
+%       Logical array with one 2-D mask per polygon:
+%       in(:,:,k) identifies points inside polygon k.
 %
-% SEE ALSO
-%   INPOLYGON, POLYSPLIT, POLYGONSTOMASK
+%   NOTES
 %
-% EGR 2024
+%   A bounding box is used to limit the points passed to INPOLYGON.
+%
+%   SEE ALSO
+%
+%   INPOLYGON
+%   POLYSPLIT
+%   POLYGONSTOMASK
+%
+% EGR 2026 with IA assistance
 
+arguments
+    vectors (1,2) cell
+    polygons (1,2) cell
+end
+
+lat = vectors{1};
+lon = vectors{2};
 latpoly = polygons{1};
 lonpoly = polygons{2};
 
-lat = coords{1};
-lon = coords{2};
-
 if isvector(lat) && isvector(lon)
-    [lat, lon] = ngrid(lat, lon);
+    [lat,lon] = ndgrid(lat,lon);
 end
 
-[xsplit, ysplit] = polysplit(lonpoly(:), latpoly(:));
-[xsplit, ysplit] = poly2ccw(xsplit, ysplit);%corrige poligonos que no son ccw
-isCw = ~ispolycw(xsplit, ysplit);%Aqui puse una negacion para que funcione EGR 20170819
-np = find(isCw);% Number of polygons
+[xsplit,ysplit] = polysplit(lonpoly(:),latpoly(:));
+npolys = numel(xsplit);
 
-in = zeros([size(lat), numel(np)]);
-for P = 1:numel(np)
-    xp = cell2mat(xsplit(P));
-    yp = cell2mat(ysplit(P));
+in = false([size(lat),npolys]);
+for i = 1:npolys
+    xp = xsplit{i};
+    yp = ysplit{i};
     lonlim = [min(xp) max(xp)];
     latlim = [min(yp) max(yp)];
     idx = lon >= lonlim(1) & lon <= lonlim(2) & lat >= latlim(1) & lat <= latlim(2);
     if any(idx(:))
         tmp = false(size(lat));
-        tmp(idx) = inpolygon(lon(idx), lat(idx), xp, yp);
-        in(:,:,P) = tmp;
+        tmp(idx) = inpolygon(lon(idx),lat(idx),xp,yp);
+        in(:,:,i) = tmp;
     end
 end
-in = squeeze(logical(in));

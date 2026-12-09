@@ -1,110 +1,48 @@
-function ix3d = transectToIndex(sizemat, row, col, mode, transect, dim)
-% TRANSECTTOINDEX Extract linear indices along a transect from a structured grid.
+function ix3d = transectToIndex(sizemat,coords,points,mode,dim)
+%TRANSECTTOINDEX Convert coordinates or a mask to grid indices.
 %
-%   ix3d = transectToIndex(sizemat, row, col, mode, transect, dim)
-%   ix3d = transectToIndex(...)
+%   ix3d = transectToIndex(sizemat,coords,points)
+%   ix3d = transectToIndex(sizemat,coords,points,mode)
+%   ix3d = transectToIndex(sizemat,coords,points,mode,dim)
 %
-% Returns linear indices along a transect defined over a structured 2D or
-% 3D grid. Supports rectilinear and curvilinear coordinate systems.
+%   SIZEMAT is the size of the data array (2 to 4 dimensions).
+%   COORDS is a two-element cell array {lat,lon} containing the grid
+%   coordinates. POINTS is a two columns matriz whose first element
+%   contains the input coordinates or mask, depending on MODE.
 %
-% This function is particularly useful for extracting sections used in
-% Hovmöller diagrams and other space–time analyses along fixed rows,
-% columns or arbitrary transects.
+%   MODE specifies how POINTS is interpreted:
+%       "transect"  Nx2 points [lat lon] defining a polyline.
+%       "lat"       [lat lon] point; finds one grid point per row.
+%       "lon"       [lat lon] point; finds one grid point per column.
+%       "mask"      logical 2-D mask with one true value per row or column.
 %
-% INPUT
-%   sizemat
-%       Grid size:
-%           [ny, nx]
-%       or
-%           [ny, nx, nz]
-%       or
-%           [ny, nx, nz, nt]
+%   DIM specifies the grid dimension along which the transect is extracted:
+%       1  one index per row  (default)
+%       2  one index per column
 %
-%   row, col
-%       Grid coordinates. Either vectors:
-%           row(ny), col(nx)
-%       or matrices:
-%           row(ny,nx), col(ny,nx)
+%   For "lat" and "lon", only the first point in POINTS{1} is used.
+%   For "transect", all rows of POINTS{1} are used.
 %
-%   mode
-%       Transect definition method:
+%   Examples:
+%       ix3d = transectToIndex(size(sst),{lat,lon},{points});
+%       ix3d = transectToIndex(size(sst),{lat,lon},{points},"lat");
+%       ix3d = transectToIndex(size(sst),{lat,lon},{points},"lon");
+%       ix3d = transectToIndex(size(sst),{lat,lon},{mask},"mask");
 %
-%           'row'
-%               Constant-row transect passing near [row0, col0]
-%
-%           'col'
-%               Constant-column transect passing near [row0, col0]
-%
-%          'transect'
-%               Polyline defined by:
-%                   [row, col] (Nx2)
-%
-%           'mask'
-%               Logical mask (ny-by-nx) containing one true value per row or
-%               column depending on dim
-%
-%           'index'
-%               Vector of 2D linear indices
-%
-%   transect
-%       Depends on mode:
-%
-%           'row','col'
-%               [row0 col0]
-%
-%           'transect'
-%               Nx2 array of coordinates
-%
-%           'mask'
-%               logical(ny,nx)
-%
-%           'index'
-%               vector of linear indices
-%
-%   dim
-%       Sampling direction:
-%
-%           1   one index per row
-%           2   one index per column
-%
-%       Required for:
-%           'transect','mask'
-%
-% OUTPUT
-%   ix3d
-%   Linear indices expanded to match the
-%   third and fourth dimensions when present.
-%
-%   Size examples:
-%
-%   [npoints]
-%   [npoints, nz]
-%   [npoints, nz, nt]
-%
-% NOTES
-%   Indices are ordered along the selected sampling direction (dim).
-%
-%   Distance selection uses nearest-neighbor search in coordinate space,
-%   allowing application to rectilinear and curvilinear grids.
-%
-%   For 'transect', if multiple intersections occur along a row or column,
-%   the first intersection following the transect definition order is used.
-%
-% EXAMPLE
-%   Extract indices along an oblique transect defined by two coordinates:
-%
-%       x = [-114.86; -105.47]; y = [31.521; 20.552];
-%       transect = [y, x];
-%
-%       ix3d = transectToIndex(size(PP), latvec, lonvec, 'transect', transect, 1);
-%
-%   Then extract the section:
-%
-%       section = PP(ix3d);
-%
-%   Useful for constructing Hovmöller diagrams along an oblique transect.
+%   See also INDEX2DTO4D.
 %
 % EGR 2026 + IA
+
+arguments
+    sizemat (1,:) double
+    coords (1,2) cell
+    points (:,:) double
+    mode (1,1) string = "transect"
+    dim (1,1) double = 1
+end
+
+lat = coords{1};
+lon = coords{2};
 
 if numel(sizemat) < 2 || numel(sizemat) > 4
     error('sizemat must have 2 to 4 elements')
@@ -113,52 +51,49 @@ end
 ny = sizemat(1);
 nx = sizemat(2);
 
-if strcmp(mode, 'index')
-    ix3d = index2Dto4D(transect(:), sizemat);
-    return
+if isvector(lat) && isvector(lon)
+    [lon,lat] = meshgrid(lon,lat);
 end
 
-if isvector(row) && isvector(col)
-    [col,row] = meshgrid(col,row);
-end
 mask = false(ny, nx);
 
-if strcmp(mode,'row') || strcmp(mode,'col')
-    row0 = transect(1);
-    col0 = transect(2);
+if strcmp(mode,"lat") || strcmp(mode,"lon")
+    lat0 = points{1}(1);
+    lon0 = points{1}(2);
 end
+
 switch mode
-    case {'row', 'r'}
+    case {'lat', 'r'}
         dim = 1;
         ix = nan(ny, 1);
         for k = 1:ny
-            d2 = (row(k, :) - row0).^2 + (col(k, :) - col0).^2;
+            d2 = (lat(k,:) - lat0).^2 + (lon(k,:) - lon0).^2;
             [~, ix(k)] = min(d2);
         end
         iy = (1:ny)';
         mask(sub2ind([ny, nx], iy(:), ix(:))) = true;
-    case {'col', 'c'}
+    case {'lon', 'c'}
         dim = 2;
         iy = nan(nx, 1);
         for k = 1:nx
-            d2 = (col(:, k) - col0).^2 + (row(:, k) - row0).^2;
+            d2 = (lon(:,k) - lon0).^2 + (lat(:,k) - lat0).^2;
             [~, iy(k)] = min(d2);
         end
         ix = (1:nx)';
         mask(sub2ind([ny, nx], iy(:), ix(:))) = true;
     case {'transect','t'}
-        y = transect(:,1);
-        x = transect(:,2);
+        y = points(:,1);
+        x = points(:,2);
         yminall = min(y);
         ymaxall = max(y);
         if dim == 1
-            ix = nan(size(row,1),1);
+            ix = nan(size(lat,1),1);
             ymin = min(y(1:end-1),y(2:end));
             ymax = max(y(1:end-1),y(2:end));
             [~,imin] = min(y);
             [~,imax] = max(y);
-            for k = 1:size(row,1)
-                row0 = row(k,1);                
+            for k = 1:size(lat,1)
+                row0 = lat(k,1);
                 if row0 < yminall
                     j = max(imin-1,1);
                 elseif row0 > ymaxall
@@ -172,20 +107,20 @@ switch mode
                 end
                 t = (row0 - y(j)) / (y(j+1) - y(j));
                 xs = x(j) + t * (x(j+1) - x(j));
-                d2 = (col(k,:) - xs).^2 + (row(k,:) - row0).^2;
+                d2 = (lon(k,:) - xs).^2 + (lat(k,:) - row0).^2;
                 [~,ix(k)] = min(d2);
             end
-            iy = (1:size(row,1))';
+            iy = (1:size(lat,1))';
         else %dim == 2
             xminall = min(x);
             xmaxall = max(x);
-            iy = nan(size(col,2),1);
+            iy = nan(size(lon,2),1);
             xmin = min(x(1:end-1),x(2:end));
             xmax = max(x(1:end-1),x(2:end));
             [~,imin] = min(x);
             [~,imax] = max(x);
-            for k = 1:size(col,2)
-                col0 = col(1,k);               
+            for k = 1:size(lon,2)
+                col0 = lon(1,k);
                 if col0 < xminall
                     j = max(imin-1,1);
                 elseif col0 > xmaxall
@@ -199,24 +134,22 @@ switch mode
                 end
                 t = (col0 - x(j)) / (x(j+1) - x(j));
                 ys = y(j) + t * (y(j+1) - y(j));
-                d2 = (row(:,k) - ys).^2 + (col(:,k) - col0).^2;
+                d2 = (lat(:,k) - ys).^2 + (lon(:,k) - col0).^2;
                 [~,iy(k)] = min(d2);
             end
-            ix = (1:size(col,2))';
+            ix = (1:size(lon,2))';
         end
         mask(sub2ind([ny,nx],iy(:),ix(:))) = true;
-    case {'mask', 'm'}
-        if ~isequal(size(transect), [ny, nx])
+    case {'mask','m'}
+        if ~isequal(size(points{1}),[ny,nx])
             error('Mask size mismatch')
         end
-        mask = logical(transect);
-    otherwise
-        error('Invalid mode')
+        mask = logical(points{1});
 end
 
 if dim == 1
     if any(sum(mask,2) ~= 1)
-        error('Mask must contain exactly one index per row')
+        error('Mask must contain exactly one index per lat')
     end
 else
     if any(sum(mask,1) ~= 1)

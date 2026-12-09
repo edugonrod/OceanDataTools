@@ -16,20 +16,15 @@ parse(p, varargin{:});
 global_alpha = p.Results.Alpha;
 
 % Determinar si tenemos x,y o solo data
-if nargin >= 3 && isvector(x) && isvector(y) && isnumeric(data)
-    % Caso: imagescNaN(x, y, data, ...)
-    if ~isvector(x)
-        x = x(1,:);
-    end
-    if ~isvector(y)
-        y = y(:,1);
-    end
+if nargin >= 3 && isvector(x) && isvector(y) && (isnumeric(data) || islogical(data))
     h = imagesc(x, y, real(data));
-elseif nargin >= 1 && isnumeric(x)
-    % Caso: imagescNaN(data, ...)
+elseif nargin >= 1 && (isnumeric(x) || islogical(x))
     data = x;
     if nargin >= 2 && isnumeric(y)
         global_alpha = y;
+    end
+    if islogical(data)
+        data = single(data);
     end
     h = imagesc(data);
 end
@@ -44,7 +39,7 @@ if global_alpha < 1
     alphaData = alphaData * global_alpha;
 end
 
-if sum(~alphaData(:)) ~= 0
+if any(~alphaData(:))
     ax = gca;
     set(h, 'AlphaData', alphaData);
     ax.Color = [1 1 1];    % Fondo blanco

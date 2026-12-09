@@ -41,10 +41,10 @@ function [B,vectors] = cropGrid(A,vectors,selectors)
 %   [A2,vectors] = cropGrid(A,{latvec,lonvec},{latlims,lonlims})
 %
 %   % 3D crop keeping first 10 layers
-%   [A3,vectors] = cropGrid(A,{latvec,lonvec,depth},{latlims,lonlims,1:10})
+%   [A3,vectors] = cropGrid(A,{latvec,lonvec,time},{latlims,lonlims,1:10})
 %
 %   % 4D crop preserving depth and selecting time indices
-%   [A4,vectors] = cropGrid(A,{latvec,lonvec,depth,timevec},...
+%   [A4,vectors] = cropGrid(A,{latvec,lonvec,timevec,depth},...
 %       {latlims,lonlims,[],100:200})
 %
 %   % Preserve remaining dimensions automatically

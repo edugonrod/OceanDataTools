@@ -1,10 +1,10 @@
-function [cfg, info] = infoOceanNc(file)
+function cfg = infoOceanNc(file)
 %infoOceanNc Inspect oceanographic NetCDF file and propose read configuration
 %
-%   [CFG,INFO] = ncOceanInfo(FILE) inspects an oceanographic NetCDF file
+%   CFG = infoOceanNc(FILE) inspects an oceanographic NetCDF file
 %   and identifies coordinate variables, data variables and basic
 %   metadata. The function returns a configuration structure that can be
-%   used directly by READNCOCEAN to read the dataset.
+%   used directly by readOceanNC to read the dataset.
 %
 %   The function automatically detects longitude, latitude, time and
 %   depth variables using common naming conventions used in oceanographic
@@ -15,11 +15,11 @@ function [cfg, info] = infoOceanNc(file)
 %   FILE      Name of the NetCDF file to inspect. It can be provided as a
 %             character array, string or cell array. If a cell array is
 %             provided, only the first file is inspected, , but all files are
-%             stored in cfg.filename for subsequent reading with READNCOCEAN.
+%             stored in cfg.filename for subsequent reading with readOceanNC.
 %
 %   OUTPUTS
 %
-%   CFG       Configuration structure used by READNCOCEAN.
+%   CFG       Configuration structure used by readOceanNC.
 %             Fields may include:
 %               cfg.index
 %               cfg.varnames
@@ -40,7 +40,9 @@ function [cfg, info] = infoOceanNc(file)
 %                   Change to 'native360' if longitude subsetting returns
 %                   incorrect regions.
 %
-%   INFO      Structure containing file inspection information.
+%               cfg.info
+%
+%             Structure containing file inspection information.
 %             General information
 %               info.filename
 %             Coordinate names
@@ -59,7 +61,7 @@ function [cfg, info] = infoOceanNc(file)
 %               equivalent to −180 to 180 (e.g. ERSST). In those cases,
 %               cfg.lonref should be manually set to:
 %                   'native360'
-%               before calling READNCOCEAN.
+%               before calling readOceanNC.
 %             Optional depth information
 %               info.depth.name
 %               info.depth.range
@@ -87,19 +89,19 @@ function [cfg, info] = infoOceanNc(file)
 %   longitude and latitude dimensions.
 %
 %   EXAMPLE
-%       [cfg,info] = infoOceanNc('adt.nc');
+%       cfg = infoOceanNc('adt.nc');
 %       cfg.varnames
 %       info.lonrange
 %       info.latrange
 %
 %   WORKFLOW EXAMPLE
-%       [cfg,info] = infoOceanNc('adt.nc');
+%       cfg = infoOceanNc('adt.nc');
 %       lonlims = [-130 -110];
 %       latlims = [20 35];
 %       out = infoOceanNc(cfg,lonlims,latlims);
 %
 %   SEE ALSO
-%       READNCOCEAN
+%       readOceanNC
 %       NCINFO
 %       NCREAD
 %
@@ -128,9 +130,6 @@ if isempty(ilat)
     ilat = find(contains(low,'lat'),1);
 end
 
-itim = find(strcmp(low,'time'),1);
-iz = find(strcmp(low,'depth'),1);
-
 lon = names{ilon};
 lonvec = ncread(file,lon);
 info.lonrange = [min(lonvec(:)) max(lonvec(:))];
@@ -148,17 +147,46 @@ info.filename = file;
 info.coords.lon = lon;
 info.coords.lat = lat;
 
+itim = find(strcmp(low,'time'),1);
 tim = [];
 if ~isempty(itim)
     tim = names{itim};
+    info.time.source = 'variable';
     info.time.name = tim;
     try
         info.time.units = ncreadatt(file,tim,'units');
     catch
         info.time.units = '';
     end
+else
+    attnames = {nc.Attributes.Name};
+    ixtime = contains(lower(attnames),'time');
+    timeNames = attnames(ixtime);
+    timeDates = NaT(size(timeNames));
+    for k = 1:numel(timeNames)
+        value = ncreadatt(file,'/',timeNames{k});
+        try
+            value = string(value);
+            timeDates(k) = datetime(extractBefore(value,17),'InputFormat',"yyyy-MM-dd'T'HH:mm");
+        catch
+            try
+                timeDates(k) = datetime(extractBefore(value,11),'InputFormat',"yyyy-MM-dd");
+            catch
+            end
+        end
+    end
+    valid = ~isnat(timeDates);
+    if any(valid)
+        timeDates = timeDates(valid);
+        timeNames = timeNames(valid);
+        [~,ix] = min(timeDates);
+        info.time.source = 'attribute';
+        info.time.name = timeNames{ix};
+        info.time.units = 'datetime';
+    end
 end
 
+iz = find(strcmp(low,'depth'),1);
 zname = [];
 if ~isempty(iz)
     zname = names{iz};
@@ -172,6 +200,17 @@ if ~isempty(tim)
     exclude{end+1} = tim;
 end
 
+imask = find(strcmpi(names,'mask'),1);
+maskname = [];
+if ~isempty(imask)
+    maskname = names{imask};
+    exclude{end+1} = maskname;
+end
+if ~isempty(maskname)
+    info.mask.name = maskname;
+    info.mask.size = nc.Variables(imask).Size;
+end
+
 if ~isempty(zname)
     exclude{end+1} = zname;
 end
@@ -183,7 +222,11 @@ if ~isempty(ipal)
     datavars(ipal) = [];
 end
 
+lonDims = {nc.Variables(ilon).Dimensions.Name};
+latDims = {nc.Variables(ilat).Dimensions.Name};
+spatialDims = unique([lonDims,latDims],'stable');
 keep = false(size(datavars));
+
 for k = 1:numel(datavars)
     ix = find(strcmp(names,datavars{k}),1);
     if isempty(ix)
@@ -193,17 +236,20 @@ for k = 1:numel(datavars)
     if ~isstruct(dims) || isempty(dims)
         continue
     end
-    dnames = arrayfun(@(x) x.Name, dims, 'UniformOutput', false);
-    keep(k) = any(strcmp(dnames,lon)) && any(strcmp(dnames,lat));
+    dnames = {dims.Name};
+    keep(k) = all(ismember(spatialDims,dnames));
 end
 datavars = datavars(keep);
 
+% Variable information
+cfg.varcoords = struct;
 for k = 1:numel(datavars)
     v = datavars{k};
-    ix = find(strcmp(names,v));
+    ix = find(strcmp(names,v),1);
     vi = nc.Variables(ix);
     info.vars(k).name = v;
     info.vars(k).size = vi.Size;
+    info.vars(k).dimensions = {vi.Dimensions.Name};
     att = {vi.Attributes.Name};
     iu = find(strcmp(att,'units'),1);
     if ~isempty(iu)
@@ -211,19 +257,44 @@ for k = 1:numel(datavars)
     else
         info.vars(k).units = '';
     end
+
+    % Variable coordinates
+    dnames = info.vars(k).dimensions;
+    varcoords = {};
+    for j = 1:numel(dnames)
+        if ismember(dnames{j},lonDims)
+            varcoords{end+1} = 'lonvec';
+        elseif ismember(dnames{j},latDims)
+            varcoords{end+1} = 'latvec';
+        elseif ~isempty(zname) && ismember(dnames{j},{nc.Variables(iz).Dimensions.Name})
+            varcoords{end+1} = 'depthvec';
+        elseif ~isempty(tim) && ismember(dnames{j},{nc.Variables(itim).Dimensions.Name})
+            varcoords{end+1} = 'timevec';
+        end
+    end
+    cfg.varcoords.(v) = varcoords;
 end
 
 cfg.index = 1:numel(datavars);
-cfg.varnames = datavars;
-cfg.lonname = lon;
-cfg.latname = lat;
-cfg.lonref = info.lonref;
+cfg.varnames = datavars';
+cfg.units = {info.vars.units}';
 cfg.filename = file0;
 
+cfg.coordsbase = {lat;lon};
+cfg.coords = {'latvec';'lonvec'};
+if isfield(info,'time')
+    cfg.coords{end+1} = 'timevec';
+    if strcmp(info.time.source,'variable')
+        cfg.coordsbase{end+1} = info.time.name;
+    else
+        cfg.coordsbase{end+1} = '';
+    end
+end
 if ~isempty(zname)
-    cfg.zname = zname;
+    cfg.coords{end+1} = 'depthvec';
+    cfg.coordsbase{end+1} = zname;
 end
 
-if ~isempty(tim)
-    cfg.timename = tim;
-end
+cfg.lonref = info.lonref;
+cfg.filetype = "netcdf";
+cfg.info = info;

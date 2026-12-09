@@ -51,7 +51,7 @@ function cbh = logbar(cbh, cblimits)
     end
 
     % Apply limits to plot
-    caxis(loglimits)
+    % caxis(loglimits)
 
     % Define full log10 scale
     linscale = [1e-10, .001, .01, .025, .05, .1, .5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192]';

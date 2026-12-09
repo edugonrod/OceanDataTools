@@ -68,7 +68,7 @@ if nargin < 3 || isempty(res)
     res = 'h'; %default
 end
 
-resfile = ['gshhs_', res, '.b'];
+resfile = strcat('gshhs_', res, '.b');
 S = gshhs(resfile, latlims, lonlims);
 nvs = [S.Level];
 Sn = S(nvs==1); % 1 = land

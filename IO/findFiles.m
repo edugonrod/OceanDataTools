@@ -1,97 +1,32 @@
-function files = findFiles(rootPath, outputType)
-%FINDFILES Recursively search files and return full paths.
+function files = findFiles(rootPath, options)
+%FINDFILES Search for files and return full paths.
 %
-%   files = findFiles()
-%   files = findFiles('*.m')
-%   files = findFiles('/path/data/*.nc')
-%   files = findFiles('*.nc', 'struct')
+%   files = findFiles(rootPath, Name=Value)
 %
-% Performs a recursive file search starting from a specified
-% directory and returns matching file paths.
-%
-% By default, output is returned as a string column vector.
-% A structure output similar to DIR can optionally
-% be requested.
+%   Searches for files matching the specified path and
+%   filename pattern. The search is recursive by default.
 %
 % INPUT
 %
 %   rootPath
 %       Search path and optional filename pattern.
+%       Defaults to the current folder.
 %
-%       Examples:
-%
-%           findFiles()
-%               Search all files from current folder.
-%
-%           findFiles('*.m')
-%               Search MATLAB files recursively.
-%
-%           findFiles('/data/*.nc')
-%               Search NetCDF files in /data.
-%
-%   outputType
-%       Output format:
-%
-%           'list'
-%               String column vector (default).
-%
-%           'struct'
-%               Structure output similar to DIR.
+%   Options
+%       outputType   'list' (default) or 'struct'.
+%       recursive    Search subdirectories (default: true).
 %
 % OUTPUT
 %
 %   files
-%       By default:
-%
-%           String column vector containing full paths
-%           to matching files.
-%
-%       Example:
-%
-%           "/path/file1.nc"
-%           "/path/file2.nc"
-%
-%       If outputType = 'struct':
-%
-%           Structure array with fields:
-%
-%               .name
-%                   Full path to the file or directory.
-%
-%               .date
-%                   File modification date.
-%
-%               .bytes
-%                   File size in bytes.
-%
-%               .isdir
-%                   Logical flag indicating whether the
-%                   entry is a directory.
-%
-% DESCRIPTION
-%
-%   The function performs a recursive directory search
-%   using DIR and the '**' wildcard.
-%
-%   By default, full file paths are returned as a
-%   string column vector for convenient downstream use.
-%
-%   When requested, a structure similar to DIR is
-%   returned, replacing the NAME field with full
-%   file paths.
-%
-%   The entries '.' and '..' are automatically removed
-%   from the output.
+%       String column vector of full paths, or a structure
+%       array similar to DIR when outputType is 'struct'.
 %
 % EXAMPLES
 %
 %   files = findFiles('*.m');
-%
-%   files = findFiles('/data/*.nc');
-%
-%   out = readOceanNC(findFiles('*.nc'));
-%
-%   S = findFiles('*.nc', 'struct');
+%   files = findFiles('/data/*.nc', recursive=false);
+%   files = findFiles('*.nc', outputType='struct');
 %
 % SEE ALSO
 %
@@ -101,9 +36,9 @@ function files = findFiles(rootPath, outputType)
 
 arguments
     rootPath {mustBeText} = pwd
-    outputType {mustBeMember(outputType, ["list","struct"])} = "list"
+    options.outputType {mustBeMember(options.outputType, ["list", "struct"])} = "list"
+    options.recursive logical = true
 end
-
 rootPath = string(rootPath);
 
 % Separar ruta y patrón
@@ -123,7 +58,11 @@ else
 end
 
 % Búsqueda recursiva
-allFiles = dir(fullfile(basePath, "**", pattern));
+if options.recursive
+    allFiles = dir(fullfile(basePath, "**", pattern));
+else
+    allFiles = dir(fullfile(basePath, pattern));
+end
 
 % Construir struct con ruta completa en .name
 if ~isempty(allFiles)
@@ -147,11 +86,11 @@ if ~isempty(allFiles)
         end
     end
     files(isDotDir) = [];
-    if outputType == "list"
-    files = string({files.name})';
+    if options.outputType == "list"
+        files = string({files.name})';
     end
 else
-    if outputType == "list"
+    if options.outputType == "list"
         files = strings(0,1);
     else
         files = struct('name', {}, 'date', {}, 'bytes', {}, 'isdir', {});

@@ -24,7 +24,7 @@ function [integral, profile] = fitProfileIntegral(z,x,method,npts)
 %     mu, sigma, amp, offset, fwhm (only for 'gauss')
 %
 %   Eduardo Gonzalez Rodriguez + IA
-%   2026
+%   20260306 + IA help
 
 if nargin<3||isempty(method)
     method='pchip';

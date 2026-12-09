@@ -1,37 +1,36 @@
-cff-version: 2.1.0
-title: OceanDataTools
-message: If you use this toolbox, please cite it using the metadata below.
+cff-version: 1.2.0
+message: >-
+  If you use OceanDataTools in your research, please cite this software
+  using the following metadata.
+title: OceanDataTools (ODT)
 type: software
-
 authors:
   - family-names: Gonzalez Rodriguez
     given-names: Eduardo
-    affiliation: CICESE
+    affiliation: CICESE, Unidad Académica La Paz
     email: egonzale@cicese.edu.mx
-
-abstract: >
-  OceanDataTools is a MATLAB toolbox for processing, analyzing,
-  and visualizing oceanographic datasets. The toolbox includes
-  tools for eddy detection and tracking, front detection,
-  stratification diagnostics, climatology generation,
-  geographic utilities, and visualization tools.
-
+abstract: >-
+  OceanDataTools (ODT) is a MATLAB toolbox for processing, organizing,
+  analyzing, and visualizing oceanographic and geophysical datasets.
+  It combines standalone scientific functions with an object-oriented
+  framework centered on the oceanData class, which provides specialized
+  methods for geographic operations, data transformations, spatial
+  analysis, statistics, visualization, and vertical interpolation.
+  ODT also includes tools for NetCDF and tabular data input and output,
+  oceanographic diagnostics, climatology, and scientific visualization.
 keywords:
   - oceanography
   - MATLAB
-  - eddies
-  - ocean fronts
-  - geostrophic velocity
+  - ocean data analysis
+  - oceanData
+  - geophysical data
+  - marine data
+  - NetCDF
   - climatology
   - remote sensing
-
 license: MIT
-
 repository-code: https://github.com/edugonrod/OceanDataTools
 url: https://github.com/edugonrod/OceanDataTools
-
-
-version: 1.0.1
-doi: https://doi.org/10.5281/zenodo.19115529
-date-released: 2026-19-19
-
+version: 3.0.0
+doi: 10.5281/zenodo.25017021
+date-released: 2026-12-09

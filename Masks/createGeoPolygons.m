@@ -1,7 +1,7 @@
-function polys = drawGeoPolygons(np)
-%DRAWGEOPOLYGONS Draw geographic polygons interactively.
+function polys = createGeoPolygons(np)
+%createGeoPolygons Draw geographic polygons interactively.
 %
-%   POLYS = DRAWGEOPOLYGONS(NP) allows the user to interactively draw one
+%   POLYS = createGeoPolygons(NP) allows the user to interactively draw one
 %   or more polygons on the current axes. The polygons are defined by
 %   clicking on the map and are returned as NaN-separated longitude and
 %   latitude coordinates.
@@ -27,7 +27,7 @@ function polys = drawGeoPolygons(np)
 %   Example
 %       imagesc(lon, lat, data)
 %       axis xy
-%       polys = drawGeoPolygons(2);
+%       polys = createGeoPolygons(2);
 %
 %   See also DRAWPOLYGON, GCA, AXIS
 %
@@ -42,7 +42,6 @@ ax = gca;
 % Get current axis limits (works for any map type)
 xlims = xlim(ax);
 ylims = ylim(ax);
-
 xMin = xlims(1);
 xMax = xlims(2);
 yMin = ylims(1);
@@ -59,17 +58,16 @@ hold(ax,'on');
 
 lonpoly = [];
 latpoly = [];
-
 hpolys = cell(np,1);   % ← IMPORTANTE
-
 for k = 1:np
     title(ax, sprintf('Draw polygon %d of %d', k, np), 'FontSize', 12);
-    hpolys{k} = drawpolygon(ax);
+    hpolys{k} = drawpolygon(ax,"Color", "k");
     polipts = hpolys{k}.Position;
     lonpoly = [lonpoly; polipts(:,1); polipts(1,1); NaN];
     latpoly = [latpoly; polipts(:,2); polipts(1,2); NaN];
 end
 
+polys = [lonpoly, latpoly];
 delete([hpolys{:}])   % elimina TODOS los ROI
 
 % Restore axis and state
@@ -79,5 +77,3 @@ title(ax,'');
 if ~holdState
     hold(ax,'off');
 end
-
-polys = [lonpoly, latpoly];

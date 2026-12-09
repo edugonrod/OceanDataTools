@@ -92,9 +92,9 @@ end
 
 h = mapshow(land,'DisplayType','polygon','FaceColor',color);
 set(get(get(h,'Annotation'),'LegendInformation'),'IconDisplayStyle','off');
-daspect([1 1 1])
 xlim(lonlims)
 ylim(latlims)
+daspect([1 1 1])
 
 if ~ho
     hold off

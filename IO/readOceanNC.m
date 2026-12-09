@@ -1,67 +1,53 @@
-function datanc = readOceanNC(cfg, latlims, lonlims, varargin)
+function datanc = readOceanNC(cfg, lats, lons, depths, options)
 %readOceanNC Read and subset oceanographic NetCDF datasets
 %
-%   out = readOceanNC(cfg,latlims,lonlims)
-%   out = readOceanNC(cfg,latlims,lonlims,'unpack')
-%   out = readOceanNC(cfg,latlims,lonlims,'unpack',replace)
-%   out = readOceanNC(cfg,latlims,lonlims,'unpack',replace,exclude)
+%   out = readOceanNC(cfg,lats,lons)
+%   out = readOceanNC(cfg,lats,lons,depths)
+%   out = readOceanNC(...,Mode="points")
+%   out = readOceanNC(...,RemoveHours=true)
 %
-%   Reads gridded variables from one or more NetCDF files and extracts a
-%   geographic subset defined by longitude and latitude limits.
-%
-%   The function is designed for common oceanographic datasets such as
-%   satellite products, reanalysis and numerical model outputs. Variables
-%   are automatically reordered to LAT × LON × ... × FILE and concatenated
-%   along the last dimension when multiple files are provided.
-%   
-%   Optionally, output fields can be automatically unpacked into the 
-%   MATLAB base workspace.
+%   Reads variables from one or more NetCDF files and extracts a spatial
+%   subset defined by latitude, longitude and optional depth limits.
+%   Variables are automatically reordered to LAT × LON × TIME × DEPTH.
+%   When multiple files are provided, their data are concatenated along
+%   the time dimension, or along the last dimension when no time variable
+%   is available.
 %
 %   INPUTS
 %
-%   cfg       Configuration structure returned by NCOCEANINFO. This
-%             structure contains the file name, variable names and 
-%             coordinate names detected in the dataset. If multiple files 
-%             are provided, they are appended along the last dimension.
+%   cfg       Configuration structure returned by INFOOCEAN. This
+%             structure contains the file names, variable names and
+%             coordinate names detected in the dataset.
 %
-%   latlims   Two-element vector specifying latitude limits:
+%   lats      Two-element vector specifying latitude limits:
 %                 [latmin latmax]
+%             If empty, the full latitude range is used.
 %
-%   lonlims   Two-element vector specifying longitude limits:
+%   lons      Two-element vector specifying longitude limits:
 %                 [lonmin lonmax]
+%             If empty, the full longitude range is used.
 %
+%   depths Two-element vector specifying depth limits:
+%                 [depthmin depthmax]
+%             The nearest available depth levels are selected.
+%             If empty or omitted, all depth levels are read.
 %
-%   'unpack'
-%       Optional flag to unpack output variables
-%       into the MATLAB base workspace using
-%       UNPACKSTRUCT.
+%   NAME-VALUE OPTIONS
 %
-%       Syntax:
+%   Mode      Reading mode:
+%                 "grid"   Extracts a rectangular grid subset (default).
+%                 "points" Extracts values at individual geographic
+%                          locations defined by paired latitude and
+%                          longitude coordinates.
 %
-%           'unpack'
-%
-%       Equivalent to:
-%
-%           unpackstruct(out)
-%
-%       Additional inputs are passed directly
-%       to UNPACKSTRUCT:
-%
-%           'unpack', replace
-%
-%           'unpack', replace, exclude
-%
-%       Examples:
-%
-%           readOceanNC(cfg,[],[],'unpack')
-%
-%           readOceanNC(cfg,[],[], 'unpack', true)
-%
-%           readOceanNC(cfg,[],[], 'unpack', false, {'units','longname'})
+%   RemoveHours
+%             Logical value indicating whether time values should be
+%             shifted to the beginning of their respective days.
+%             Default: false.
 %
 %   LONGITUDE REFERENCE SYSTEM
 %   The behaviour of longitude subsetting depends on cfg.lonref, which is
-%   automatically defined by NCOCEANINFO and can be modified manually if
+%   automatically defined by INFOOCEAN and can be modified manually if
 %   needed.
 %
 %   Possible values:
@@ -80,25 +66,31 @@ function datanc = readOceanNC(cfg, latlims, lonlims, varargin)
 %
 %   If longitude subsetting returns incorrect regions when using
 %   'equivalent360', set:
-%       cfg.lonref = 'native360'
-%   before calling READNCOCEAN.
+%
+%       cfg.lonref = 'native360';
+%
+%   before calling READOCEANNC.
 %
 %   OUTPUT
 %   out       Structure containing the extracted data and metadata.
+%
 %             Coordinates
 %               out.latvec
 %               out.lonvec
-%
-%             Optional coordinate
-%               out.depth
-%
-%             Time vector
 %               out.timevec
+%               out.depthvec
 %
 %             Metadata
 %               out.varnames
+%               out.varcoords
 %               out.units
 %               out.longname
+%               out.coords
+%               out.limits
+%
+%             File information
+%               out.nt_per_file   Number of time steps per file
+%               out.nfiles        Number of input files
 %
 %             Optional palette
 %               out.palette
@@ -106,32 +98,34 @@ function datanc = readOceanNC(cfg, latlims, lonlims, varargin)
 %             Data variables
 %               out.<varname>
 %
-%             out.nt_per_file   Number of time steps per file
-%             out.nfiles        Number of input files
-%
 %   DIMENSIONS OF OUTPUT VARIABLES
 %
-%   Variables are always returned with dimensions ordered as:
-%       LAT × LON × ... × FILE
-%   Examples:
+%   In "grid" mode, variables are returned with dimensions ordered as:
+%       LAT × LON × TIME × DEPTH
+%
+%   Depending on the available dimensions, variables may have fewer
+%   dimensions:
 %       lat × lon
-%       lat × lon × file
-%       lat × lon × depth
-%       lat × lon × depth × file
 %       lat × lon × time
-%       lat × lon × time × file
-%       lat × lon × depth × time
-%       lat × lon × depth × time × file
+%       lat × lon × depth
+%       lat × lon × time × depth
+%
+%   In "points" mode, the first dimension represents the requested
+%   geographic locations. The remaining dimensions represent time
+%   and depth, when available.
 %
 %   TIME HANDLING
 %
 %   If the dataset contains a time variable, its units attribute
 %   (e.g. "days since YYYY-MM-DD") is used to construct the time vector.
+%   Time units and reference dates are read independently for each file.
 %
 %   If no time variable exists, the function attempts to read the
 %   attribute "time_coverage_start" from each file. This is common
 %   in satellite datasets such as OceanColor.
-%   out.timevec is always returned as a column vector of length nt × nfiles
+%
+%   out.timevec is returned as a column vector.
+%   out.nt_per_file indicates the number of time steps read from each file.
 %
 %   MISSING VALUES
 %   Values defined by the attributes
@@ -152,11 +146,22 @@ function datanc = readOceanNC(cfg, latlims, lonlims, varargin)
 %       Gridded ocean model outputs
 %       GHRSST-MUR data
 %
+%   UNPACKING
+%   The output structure can be unpacked into the caller workspace using
+%   UNWRAPVARS:
+%
+%       out = readOceanNC(cfg,lats,lons);
+%       unwrapVars(out);
+%
+%   To replace existing variables:
+%
+%       unwrapVars(out,true);
+%
 %   EXAMPLE 1: Single file
-%       [cfg,info] = ncoceaninfo('adt.nc');
-%       lonlims = [-130 -110];
-%       latlims = [20 35];
-%       out = readncocean(cfg,latlims, lonlims);
+%       cfg = infoOcean('adt.nc');
+%       lons = [-130 -110];
+%       lats = [20 35];
+%       out = readOceanNC(cfg,lats,lons);
 %       imagesc(out.lonvec,out.latvec,out.adt)
 %       axis xy
 %
@@ -164,63 +169,75 @@ function datanc = readOceanNC(cfg, latlims, lonlims, varargin)
 %       files = {'adt_20200101.nc'
 %           'adt_20200102.nc'
 %           'adt_20200103.nc'};
-%       [cfg,info] = ncoceaninfo(files{1});
-%       out = readncocean(cfg,[20, 35],[-130, -110]);
+%       cfg = infoOcean(files);
+%       out = readOceanNC(cfg,[20, 35],[-130, -110]);
 %       size(out.adt)
 %
-%   EXAMPLE 3: Satellite SST
-%       files = dir('*.L3m*.nc');
-%       files = {files.name};
-%       [cfg,info] = ncoceaninfo(files{1});
-%       out = readncocean(cfg,[15, 30],[-120, -100]);
-%       imagesc(out.lonvec,out.latvec,out.sst(:,:,1))
-%       axis xy
+%   EXAMPLE 3: Depth selection
+%       cfg = infoOcean('temperature.nc');
+%       out = readOceanNC(cfg,[20, 35],[-130, -110],[0, 200]);
+%       size(out.temperature)
 %
-%   EXAMPLE 4: Automatic unpack
-%
-%       out = readOceanNC(cfg, ...
-%           latlims, lonlims, ...
-%           'unpack');
-%
-%       % Variables such as:
-%       %   lonvec
-%       %   latvec
-%       %   timevec
-%       %   <varname>
-%       % are created automatically.
+%   EXAMPLE 4: Point extraction
+%       cfg = infoOcean('temperature.nc');
+%       lats = [24.5, 25.0, 26.0];
+%       lons = [-110.5, -111.0, -112.0];
+%       out = readOceanNC(cfg,lats,lons,Mode="points");
+%       size(out.temperature)
 %
 %   SEE ALSO
-%       NCOCEANINFO, NCREAD, NCINFO, UNPACKSTRUCT
+%       INFOOCEAN, NCREAD, NCINFO, UNWRAPVARS
 %
 %   Author: EGR 2016 + IA help
 
-ncfiles = cfg.filename;
 
-ixunpack = find(strcmpi(varargin, 'unpack'), 1);
-if isempty(ixunpack)
-    unpackflag = false;
-    unpackargs = {};
-else
-    unpackflag = true;
-    unpackargs = varargin(ixunpack+1:end);
+arguments
+    cfg
+    lats = []
+    lons = []
+    depths = []
+    options.Mode (1,1) string {mustBeMember(options.Mode, ["grid", "points"])} = "grid"
+    options.RemoveHours (1,1) logical = true
 end
 
+if ~isstruct(cfg)
+    cfg = infoOcean(cfg);
+end
+ncfiles = cfg.filename;
 if ischar(ncfiles) || isstring(ncfiles)
     ncfiles = cellstr(ncfiles);
 end
 nfiles = numel(ncfiles);
 file0 = ncfiles{1};
 info0 = ncinfo(file0);
+timeInfo = cfg.info.time;
 allvars = {info0.Variables.Name};
-
-Lat = ncread(file0,cfg.latname);
-Lon = ncread(file0,cfg.lonname);
-if nargin < 2 || isempty(latlims)
-    latlims = [min(Lat(:)) max(Lat(:))];
+if any(cfg.index < 1 | cfg.index > numel(cfg.varnames))
+    error("readOceanNC:InvalidIndex","cfg.index contains indices outside the available variables.")
 end
 
-if nargin < 3 || isempty(lonlims)
-    lonlims = [min(Lon(:)) max(Lon(:))];
+if options.Mode == "points"
+    if ~isnumeric(lats) || ~isnumeric(lons) || ~isreal(lats) || ~isreal(lons) || ...
+            ~isvector(lats) || ~isvector(lons) || isempty(lats) || isempty(lons) || ...
+            numel(lats) ~= numel(lons) || any(~isfinite(lats)) || any(~isfinite(lons))
+        error("readOceanNC:InvalidPoints","Latitude and longitude must be finite numeric vectors with the same nonzero number of elements.")
+    end
+    lats = lats(:);
+    lons = lons(:);
+end
+
+Lat = ncread(file0,cfg.coordsbase{strcmp(cfg.coords,'latvec')});
+Lon = ncread(file0,cfg.coordsbase{strcmp(cfg.coords,'lonvec')});
+lonName = cfg.coordsbase{strcmp(cfg.coords,'lonvec')};
+latName = cfg.coordsbase{strcmp(cfg.coords,'latvec')};
+lonDims = {info0.Variables(strcmp(allvars,lonName)).Dimensions.Name};
+latDims = {info0.Variables(strcmp(allvars,latName)).Dimensions.Name};
+if nargin < 2 || isempty(lats)
+    lats = [min(Lat(:)) max(Lat(:))];
+end
+
+if nargin < 3 || isempty(lons)
+    lons = [min(Lon(:)) max(Lon(:))];
 end
 
 if isfield(cfg,'lonref')
@@ -241,88 +258,178 @@ else
     end
 end
 
-if w360
-    if abs(diff(lonlims)) < 360
-        lonlims = mod(lonlims,360);
+if options.Mode == "grid"
+    if w360
+        if abs(diff(lons)) < 360
+            lons = mod(lons,360);
+        else
+            lons = [min(Lon(:)) max(Lon(:))];
+        end
+    elseif isfield(cfg,'lonref') && strcmpi(cfg.lonref,'native360')
+        if abs(diff(lons)) < 360
+            lons = mod(lons,360);
+        else
+            lons = [min(Lon(:)) max(Lon(:))];
+        end
     else
-        lonlims = [min(Lon(:)) max(Lon(:))];
+        if abs(diff(lons)) >= 360
+            lons = [min(Lon(:)) max(Lon(:))];
+        end
     end
-elseif isfield(cfg,'lonref') && strcmpi(cfg.lonref,'native360')
-    if abs(diff(lonlims)) < 360
-        lonlims = mod(lonlims,360);
-    else
-        lonlims = [min(Lon(:)) max(Lon(:))];
+    ixlon = sort(dsearchn(Lon(:), lons(:)));
+    ixlat = sort(dsearchn(Lat(:), lats(:)));
+    lonvec = double(Lon(ixlon(1):ixlon(2)));
+    latvec = double(Lat(ixlat(1):ixlat(2)));
+    Nx = numel(lonvec);
+    Ny = numel(latvec);
+elseif options.Mode == "points"
+    if w360 || (isfield(cfg,'lonref') && strcmpi(cfg.lonref,'native360'))
+        lons = mod(lons,360);
     end
-else
-    if abs(diff(lonlims)) >= 360
-        lonlims = [min(Lon(:)) max(Lon(:))];
-    end
+    ixlon = dsearchn(Lon(:), lons(:));
+    ixlat = dsearchn(Lat(:), lats(:));
+    lonvec = double(Lon(ixlon));
+    latvec = double(Lat(ixlat));
+    Nx = numel(lonvec);
+    Ny = 1;
 end
 
-ixlon = sort(dsearchn(Lon(:),lonlims(:)));
-ixlat = sort(dsearchn(Lat(:),latlims(:)));
-lonvec = double(Lon(ixlon(1):ixlon(2)));
-latvec = double(Lat(ixlat(1):ixlat(2)));
-Nx = numel(lonvec);
-Ny = numel(latvec);
-
-if w360
+if w360 && options.Mode == "grid"
     lonvec = wrapTo180(lonvec);
 end
 datanc.lonvec = lonvec;
 datanc.latvec = latvec;
 
-if isfield(cfg,'zname')
-    z = ncread(file0,cfg.zname);
-    zname = lower(cfg.zname);
-    datanc.([zname 'vec']) = double(z(:));
+if any(strcmp(cfg.coords,'depthvec'))
+    z = ncread(file0,cfg.coordsbase{strcmp(cfg.coords,'depthvec')});
+    if isempty(depths)
+        ixdepth = [1, numel(z)];
+    else
+        if ~isnumeric(depths) || ~isreal(depths) || numel(depths) ~= 2 || any(~isfinite(depths))
+            error("readOceanNC:InvalidDepthLimits","Depth limits must be a finite numeric two-element vector.")
+        end
+        ixdepth = sort(dsearchn(double(z(:)),depths(:)));
+    end
+    datanc.depthvec = double(z(ixdepth(1):ixdepth(2)));
+    Nz = numel(datanc.depthvec);
+elseif ~isempty(depths)
+    error("readOceanNC:NoDepth","Depth limits cannot be specified because the dataset has no depth coordinate.")
 end
 
 nvars = numel(cfg.index);
 datanc.varnames = cfg.varnames(cfg.index);
-if isfield(cfg,'timename')
-    tunits = ncreadatt(file0,cfg.timename,'units');
-    parts = regexp(tunits,'(\w+)\s+since\s+([0-9\-:\s]+)','tokens','once');
-    tunit = lower(parts{1});
-    tref = strtrim(parts{2});
-    if contains(tref,':')
-        t0 = datetime(tref,'InputFormat','yyyy-MM-dd HH:mm:ss');
-    else
-        t0 = datetime(tref,'InputFormat','yyyy-MM-dd');
+datanc.timevec = datetime.empty(0,1);
+datanc.coords = {'latvec', 'lonvec'};
+if any(strcmp(cfg.coords,'depthvec'))
+    datanc.coords{end+1} = 'depthvec';
+end
+if ~strcmp(timeInfo.source,'none')
+    datanc.coords{end+1} = 'timevec';
+end
+datanc.nt_per_file = [];
+datanc.nfiles = nfiles;
+flipLat = false;
+flipLon = false;
+if options.Mode == "grid"
+    flipLat = datanc.latvec(1) > datanc.latvec(end);
+    flipLon = datanc.lonvec(1) > datanc.lonvec(end);
+    if flipLat
+        datanc.latvec = flip(datanc.latvec);
     end
-    t = ncread(file0,cfg.timename);
-    nt = numel(t);
-    Nt = nt*nfiles;
-    datanc.timevec = NaT(Nt,1);
-else
-    nt = 1;
-    Nt = nfiles;
-    datanc.timevec = NaT(Nt,1);
+    if flipLon
+        datanc.lonvec = flip(datanc.lonvec);
+    end
 end
 
-datanc.nt_per_file = nt;
-datanc.nfiles = nfiles;
+for k = 1:nfiles
+    if strcmp(timeInfo.source,'variable')
+        tunits = ncreadatt(ncfiles{k},timeInfo.name,'units');
+        parts = regexp(tunits,'(\w+)\s+since\s+([0-9\-:\s]+)','tokens','once');
+        tunit = lower(parts{1});
+        tref = strtrim(parts{2});
+        if contains(tref,':')
+            t0 = datetime(tref,'InputFormat','yyyy-MM-dd HH:mm:ss');
+        else
+            t0 = datetime(tref,'InputFormat','yyyy-MM-dd');
+        end
+        t = double(ncread(ncfiles{k},timeInfo.name));
+        nt = numel(t);
+        datanc.nt_per_file(k) = nt;
+        if contains(tunit,'second')
+            time = t0 + seconds(t(:));
+        elseif contains(tunit,'hour')
+            time = t0 + hours(t(:));
+        elseif contains(tunit,'day')
+            time = t0 + days(t(:));
+        elseif contains(tunit,'month')
+            if all(abs(t(:)-round(t(:))) < 1e-6)
+                time = t0 + calmonths(round(t(:)));
+            else
+                time = t0 + days(30.4375*t(:));
+            end
+        end
+    elseif strcmp(timeInfo.source,'attribute')
+        nt = 1;
+        datanc.nt_per_file(k) = nt;
+        info = ncinfo(ncfiles{k});
+        names = string({info.Attributes.Name});
+        itime = contains(lower(names),"time");
+        dates = datetime.empty(0,1);
+        for i = find(itime)
+            t = ncreadatt(ncfiles{k},'/',names(i));
+            try
+                dates(end+1) = datetime(t(1:19),'InputFormat','yyyy-MM-dd''T''HH:mm:ss');
+            catch
+            end
+        end
+        if isscalar(dates)
+            time = dates;
+        elseif numel(dates) == 2
+            time = dates(1) + (dates(2)-dates(1))/2;
+        else
+            time = NaT;
+        end
+    end
+    if options.RemoveHours
+        time = dateshift(time,"start","day");
+    end
+    datanc.timevec = [datanc.timevec; time(:)];
+end
 
+flipDepth = isfield(datanc,'depthvec') && datanc.depthvec(1) > datanc.depthvec(end);
 for v = 1:nvars
     varname = cfg.varnames{cfg.index(v)};
     iv = find(strcmp(allvars,varname));
     vinfo = info0.Variables(iv);
     dims = arrayfun(@(x) x.Name, vinfo.Dimensions, 'UniformOutput', false);
-    if isfield(cfg,'timename')
-        itim = find(strcmp(dims,cfg.timename));
-    else
-        itim = [];
-    end
     nd = numel(dims);
     start = ones(1,nd);
     count = vinfo.Size;
-    ilon = find(strcmp(dims,cfg.lonname));
-    ilat = find(strcmp(dims,cfg.latname));
-    start(ilon) = ixlon(1);
-    count(ilon) = Nx;
-    start(ilat) = ixlat(1);
-    count(ilat) = Ny;
-    perm = [ilat ilon setdiff(1:nd,[ilat ilon])];
+    ilon = find(ismember(dims,lonDims));
+    ilat = find(ismember(dims,latDims));
+    if options.Mode == "grid"
+        start(ilon) = ixlon(1);
+        count(ilon) = Nx;
+        start(ilat) = ixlat(1);
+        count(ilat) = Ny;
+    elseif options.Mode == "points"
+        count(ilon) = 1;
+        count(ilat) = 1;
+    end
+    itim = [];
+    iz = [];
+    if strcmp(timeInfo.source,'variable')
+        itim = find(strcmp(dims,timeInfo.name));
+    end
+    if any(strcmp(cfg.coords,'depthvec'))
+        iz = find(strcmp(dims,cfg.coordsbase{strcmp(cfg.coords,'depthvec')}));
+        if ~isempty(iz)
+            start(iz) = ixdepth(1);
+            count(iz) = Nz;
+        end
+    end
+
+    perm = [ilat, ilon, itim, iz];
     units = getattr(file0,varname,'units','');
     if ~isempty(units)
         datanc.units.(varname) = units;
@@ -343,84 +450,162 @@ for v = 1:nvars
     end
 
     sz = vinfo.Size;
-    sz(ilon) = Nx;
-    sz(ilat) = Ny;
-    sz = sz(perm);
-    if isempty(itim)
-        dat = nan([sz Nt]);
-    else
-        dat = nan(sz);
+    if options.Mode == "grid"
+        sz(ilon) = Nx;
+        sz(ilat) = Ny;
+        sz(ilat) = Ny;
+        if ~isempty(iz)
+            sz(iz) = Nz;
+        end
+        if isempty(itim)
+            dat = nan([sz, nfiles]);
+        else
+            sz(itim) = sum(datanc.nt_per_file);
+            dat = nan(sz);
+        end
+    elseif options.Mode == "points"
+        sz(ilon) = 1;
+        sz(ilat) = 1;
+        sz = sz(perm);
+        sz([1, 2]) = [];
+        if isempty(itim)
+            if isempty(iz)
+                dat = nan(Nx,nfiles);
+            else
+                dat = nan(Nx,sz(1),nfiles);
+            end
+        elseif isempty(iz)
+            dat = nan(Nx,sum(datanc.nt_per_file));
+        else
+            dat = nan(Nx,sz(2),sum(datanc.nt_per_file));
+        end
     end
-    it = 1;
+
     for k = 1:nfiles
-        raw = double(ncread(ncfiles{k},varname,start,count));
-        bad = [fillv(:);missv(:)];
-        if ~isempty(bad)
-            raw(ismember(raw,bad)) = NaN;
-        end
-        % raw = raw*sf + ao; %scale factor, not needed
-        if isKelvin
-            raw = raw-273.15;
-        end
-
-        raw = permute(raw,perm);
-        idx = repmat({':'},1,ndims(raw));
-        idx{end+1} = k;
-        dat(idx{:}) = raw;
-
-        if isfield(cfg,'timename')
-            t = double(ncread(ncfiles{k},cfg.timename));
-            if contains(tunit,'second')
-                datanc.timevec(it:it+nt-1) = t0 + seconds(t(:));
-            elseif contains(tunit,'hour')
-                datanc.timevec(it:it+nt-1) = t0 + hours(t(:));
-            elseif contains(tunit,'day')
-                datanc.timevec(it:it+nt-1) = t0 + days(t(:));
-            elseif contains(tunit,'month')
-                if all(abs(t(:)-round(t(:))) < 1e-6)
-                    datanc.timevec(it:it+nt-1) = t0 + calmonths(round(t(:)));
+        if options.Mode == "grid"
+            raw = double(ncread(ncfiles{k},varname,start,count));
+            raw = reshape(raw,count);
+            bad = [fillv(:); missv(:)];
+            if ~isempty(bad)
+                raw(ismember(raw,bad)) = NaN;
+            end
+            if isKelvin
+                raw = raw-273.15;
+            end
+            if isempty(itim)
+                idx = repmat({':'},1,nd+1);
+                idx{end} = k;
+            else
+                timeStart = sum(datanc.nt_per_file(1:k-1));
+                idx = repmat({':'},1,nd);
+                idx{itim} = timeStart+(1:datanc.nt_per_file(k));
+            end
+            dat(idx{:}) = raw;
+        elseif options.Mode == "points"
+            ncid = netcdf.open(ncfiles{k},'NOWRITE');
+            varid = netcdf.inqVarID(ncid,varname);
+            timeStart = sum(datanc.nt_per_file(1:k-1));
+            for p = 1:Nx
+                startPoint = start-1;
+                startPoint(ilon) = ixlon(p)-1;
+                startPoint(ilat) = ixlat(p)-1;
+                raw = double(netcdf.getVar(ncid,varid,startPoint,count));
+                bad = [fillv(:);missv(:)];
+                if ~isempty(bad)
+                    raw(ismember(raw,bad)) = NaN;
+                end
+                if isKelvin
+                    raw = raw-273.15;
+                end
+                raw = permute(raw,perm);
+                if isempty(itim)
+                    if isempty(iz)
+                        dat(p,k) = raw;
+                    else
+                        raw = reshape(raw,1,sz(1));
+                        dat(p,:,k) = raw;
+                    end
+                elseif isempty(iz)
+                    raw = reshape(raw,1,datanc.nt_per_file(k));
+                    dat(p,timeStart+(1:datanc.nt_per_file(k))) = raw;
                 else
-                    datanc.timevec(it:it+nt-1) = t0 + days(30.4375*t(:));
+                    raw = reshape(raw,datanc.nt_per_file(k),sz(2));
+                    dat(p,:,timeStart+(1:datanc.nt_per_file(k))) = raw.';
                 end
             end
-        else
-            try
-                t1 = ncreadatt(ncfiles{k},'/','time_coverage_start');
-                datanc.timevec(it) = datetime(t1(1:19),'InputFormat','yyyy-MM-dd''T''HH:mm:ss');
-            catch
-            end
+            netcdf.close(ncid);
         end
-        it = it + nt;
     end
 
-    dat = squeeze(dat);
-    if datanc.latvec(1) > datanc.latvec(end)
-        datanc.latvec = flip(datanc.latvec);
+    % permute
+    if options.Mode == "grid"
+        sourceCoords = cfg.varcoords.(varname);
+        if isempty(itim) && nfiles > 1
+            sourceCoords{end+1} = 'timevec';
+        end
+        targetCoords = {'latvec', 'lonvec', 'timevec', 'depthvec'};
+        targetCoords = targetCoords(ismember(targetCoords,sourceCoords));
+        [~,perm] = ismember(targetCoords,sourceCoords);
+        dat = permute(dat,perm);
+    end
+
+    if flipLat
         dat = flip(dat,1);
     end
-    if datanc.lonvec(1) > datanc.lonvec(end)
-        datanc.lonvec = flip(datanc.lonvec);
+    if flipLon
         dat = flip(dat,2);
     end
-    if isfield(cfg,'zname')
-        zname = lower(cfg.zname);
-        zvecname = [zname 'vec'];
-        if datanc.(zvecname)(1) > datanc.(zvecname)(end)
-            datanc.(zvecname) = flip(datanc.(zvecname));
-            dat = flip(dat,3);
+    if ~isempty(iz) && flipDepth
+        if options.Mode == "grid"
+            depthDim = find(perm == iz);
+            dat = flip(dat,depthDim);
+        elseif options.Mode == "points"
+            dat = flip(dat,2);
         end
+    end
+    if options.Mode == "grid"
+        varcoords = targetCoords;
+        sz = size(dat);
+        sz(end+1:numel(varcoords)) = 1;
+        singleton = sz == 1;
+        dat = squeeze(dat);
+        varcoords(singleton) = [];
+        datanc.varcoords.(varname) = varcoords;
     end
     datanc.(varname) = dat;
 end
+
+if flipDepth
+    datanc.depthvec = flip(datanc.depthvec);
+end
+
 vars = {info0.Variables.Name};
 ipal = find(strcmpi(vars,'palette'),1);
+
 if ~isempty(ipal)
     datanc.palette = ncread(file0,'palette');
 end
 
-if unpackflag
-    unpackstruct(datanc, unpackargs{:});
+if options.Mode == "grid" && isfield(cfg.info,'mask')
+    mask = ncread(file0,cfg.info.mask.name,start,count);
+    mask = permute(mask,[2, 1]);
+    if flipLat
+        mask = flip(mask,1);
+    end
+    if flipLon
+        mask = flip(mask,2);
+    end
+    datanc.mask = mask;
 end
+datanc.limits.lat = [min(datanc.latvec), max(datanc.latvec)];
+datanc.limits.lon = [min(datanc.lonvec), max(datanc.lonvec)];
+if isfield(datanc,'depthvec')
+    datanc.limits.depth = [min(datanc.depthvec), max(datanc.depthvec)];
+end
+if ~isempty(datanc.timevec)
+    datanc.limits.time = [min(datanc.timevec), max(datanc.timevec)];
+end
+
 
 end
 
@@ -430,4 +615,5 @@ try
 catch
     val = default;
 end
+
 end

@@ -1,21 +1,22 @@
-function [ima,lonvec,latvec,mask] = readBluemarble(lonlims,latlims,month,domask,tol)
+function [ima,latvec,lonvec,mask] = readBluemarble(latlims,lonlims,month,domask,tol)
 % READBLUEMARBLE Read and crop NASA Blue Marble imagery.
 %
-%   ima = readbluemarble(lonlims,latlims)
-%   ima = readbluemarble(lonlims,latlims,month)
+%   ima = readbluemarble(latlims,lonlims)
+%   ima = readbluemarble(latlims,lonlims,month)
 %   ima = readbluemarble(...,month,domask)
 %   ima = readbluemarble(...,month,domask,tol)
+%   [ima,latvec,lonvec,mask] = readbluemarble(...)
 %
 % Reads a Blue Marble global image, crops it to the specified geographic
 % region, and optionally generates a land mask using the GSHHG coastline
 % database.
 %
 % INPUTS
-%   lonlims
-%       Longitude limits of the region to extract [min max].
-%
 %   latlims
 %       Latitude limits of the region to extract [min max].
+%
+%   lonlims
+%       Longitude limits of the region to extract [min max].
 %
 %   month
 %       (optional) Month of the Blue Marble dataset (1–12). If omitted,
@@ -34,11 +35,11 @@ function [ima,lonvec,latvec,mask] = readBluemarble(lonlims,latlims,month,domask,
 %   ima
 %       Cropped RGB image of the selected geographic region.
 %
-%   lonvec
-%       Longitude vector corresponding to the image columns.
-%
 %   latvec
 %       Latitude vector corresponding to the image rows.
+%
+%   lonvec
+%       Longitude vector corresponding to the image columns.
 %
 %   mask
 %       Land mask derived from GSHHG coastlines. Returned only when
@@ -58,15 +59,15 @@ function [ima,lonvec,latvec,mask] = readBluemarble(lonlims,latlims,month,domask,
 %     faster processing.
 %
 % EXAMPLE
-%   lonlims = [-120 -100];
 %   latlims = [20 35];
+%   lonlims = [-120 -100];
 %
-%   [img,lon,lat,mask] = readBluemarble(lonlims,latlims,[],true);
+%   [ima,latvec,lonvec,mask] = readBluemarble(latlims,lonlims,[],true);
 %
 % SEE ALSO
-%   GSHHGLAND, POLYGONS2MASK
+%   GSHHGLAND, POLYGONSTOMASK, READBASEMAP
 %
-% EGR
+% EGR 202608 + IA help
 
 if nargin < 3 || isempty(month)
     img = flip(imread('land_shallow_topo_21600.tif'));
@@ -122,7 +123,7 @@ if domask
         res = 'l';
     end
     land = gshhgLand(latlims, lonlims, res);
-    mask = polygonsToMask([land.Y]', [land.X]', latvec, lonvec, tol);
+    mask = polygonsToMask({latvec, lonvec}, {[land.Y]', [land.X]'}, reducetol=tol);
     ocean = isnan(mask);
     ima = im2double(ima) + ocean;
 end

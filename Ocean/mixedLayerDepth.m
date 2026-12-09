@@ -113,7 +113,7 @@ for k = 1:Np
     zk   = z(valid);
     rhok = rhok(valid);
 
-    % índice de referencia
+    % indice de referencia
     [~, iz] = min(abs(zk - RefDepth));
     if isnan(rhok(iz))
         continue
